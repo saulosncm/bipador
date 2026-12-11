@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.6.0
+// @version      1.7.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -96,7 +96,7 @@
   painel.id = 'bpd-painel';
   painel.innerHTML = '<div class="t">Pacote bipado</div><div class="p" id="bpd-pac"></div>' +
     '<div id="bpd-ops" style="display:none"><div class="l">👤 Quem está operando?</div><div id="bpd-opsb" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div></div>' +
-    '<div class="l">📍 Bipe a prateleira</div><input id="bpd-in" type="text" readonly autocomplete="off">' +
+    '<div class="l">📍 Bipe a prateleira</div><div style="display:flex;gap:6px"><input id="bpd-in" type="text" inputmode="numeric" placeholder="nº da prateleira (ex: 7)" autocomplete="off"><button id="bpd-ok" type="button" style="padding:0 14px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#3483fa;color:#fff">OK</button></div>' +
     '<select id="bpd-sel"><option value="">ou toque para escolher…</option></select>' +
     '<div class="e" id="bpd-err"></div><div class="d">Esc = cancelar (pacote fica só no ML)</div>';
   var toasts = document.createElement('div');
@@ -115,6 +115,8 @@
     elOpsB.appendChild(b);
   });
   PRATELEIRAS.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p; elSel.appendChild(o); });
+  painel.querySelector('#bpd-ok').addEventListener('click', function () { confirmarPrateleira(); });
+  elIn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); confirmarPrateleira(); } });
   elSel.addEventListener('change', function () { if (elSel.value) { elIn.value = elSel.value; confirmarPrateleira(); elSel.value = ''; } });
 
   // ---------- estado ----------
@@ -130,6 +132,7 @@
     elPac.textContent = pacote;
     elIn.value = ''; elErr.textContent = '';
     painel.style.display = 'block';
+    try { elIn.focus(); } catch (e) {}
   }
 
   function fecharPainel() {
@@ -195,6 +198,7 @@
     // Bipou outro pacote em vez da prateleira: troca o pacote pendente
     if (RE_PACOTE.test(v)) { var novo = v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
     var p = canonica(v);
+    if (!p && /^\d{1,2}$/.test(v)) { var nn = parseInt(v, 10); p = nn >= 1 && nn <= 42 ? '(L2) Prat ' + nn : nn >= 60 && nn <= 64 ? '(L1) Prat ' + nn : null; }
     if (!p) {
       elErr.textContent = 'Prateleira inválida: ' + v;
       elIn.value = ''; beep('err'); return;
