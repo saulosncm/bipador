@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.9.0
+// @version      2.10.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -63,6 +63,10 @@
   var funcao = getV('funcao', 'armazenagem') === 'retirada' ? 'retirada' : 'armazenagem';   // armazenagem: guarda o pacote na prateleira | retirada: mostra a prateleira do pacote
   var URL_CONSULTA_PADRAO = 'https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec';   // script SO DE LEITURA (consulta)
   var urlConsulta = getV('urlConsulta', URL_CONSULTA_PADRAO);
+  var HIST = (function () { var h = getV('hist', []); return Array.isArray(h) ? h : []; })();   // ultimos pacotes (so para consulta na tela)
+  function salvarHist() { try { if (HIST.length > 40) HIST = HIST.slice(-40); setV('hist', HIST); } catch (e) {} if (typeof lista !== 'undefined' && lista.style.display === 'block') desenharLista(); }
+  function addHist(o) { o.t = Date.now(); HIST.push(o); salvarHist(); }
+  function setHist(id, ch) { for (var i = HIST.length - 1; i >= 0; i--) if (HIST[i].id === id) { for (var k in ch) HIST[i][k] = ch[k]; break; } salvarHist(); }
   var FILA = (function () { var f = getV('fila', []); return Array.isArray(f) ? f : []; })();   // envios ainda nao confirmados (guardados no aparelho)
 
   // ---------- som ----------
@@ -101,7 +105,7 @@
   painel.id = 'bpd-painel';
   painel.innerHTML = '<div class="t">Pacote bipado</div><div class="p" id="bpd-pac"></div>' +
     '<div id="bpd-ops" style="display:none"><div class="l">👤 Quem está operando?</div><div id="bpd-opsb" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div></div>' +
-    '<div class="l">📍 Bipe a prateleira</div><div style="display:flex;gap:6px"><input id="bpd-in" type="text" inputmode="numeric" placeholder="nº da prateleira (ex: 7)" autocomplete="off"><button id="bpd-ok" type="button" style="padding:0 14px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#3483fa;color:#fff">OK</button></div>' +
+    '<div class="l">📍 Bipe a prateleira</div><div style="display:none"><input id="bpd-in" type="text" readonly tabindex="-1" autocomplete="off"><button id="bpd-ok" type="button" style="padding:0 14px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#3483fa;color:#fff">OK</button></div>' +
     '<select id="bpd-sel"><option value="">ou toque para escolher…</option></select>' +
     '<div class="e" id="bpd-err"></div><button id="bpd-x" type="button" style="margin-top:8px;width:100%;padding:10px;font-size:15px;font-weight:700;border:2px solid #999;border-radius:8px;background:#f1f3f5;color:#333">✕ Fechar (sem escolher)</button>';
   var toasts = document.createElement('div');
@@ -112,12 +116,28 @@
   var elT = painel.querySelector('.t');
   var chip = document.createElement('div');
   chip.style.cssText = 'position:fixed;top:52px;right:8px;z-index:2147483646;background:#2d3277;color:#fff;border-radius:18px;padding:7px 12px;font:700 13px system-ui,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center';
-  var chipTxt = document.createElement('span'), chipX = document.createElement('span'), chipF = document.createElement('span'), chipM = document.createElement('span'), chipFn = document.createElement('span');
+  var chipTxt = document.createElement('span'), chipX = document.createElement('span'), chipF = document.createElement('span'), chipM = document.createElement('span'), chipFn = document.createElement('span'), chipL = document.createElement('span');
   chipFn.style.cssText = 'background:rgba(255,255,255,.22);border-radius:10px;padding:2px 8px';
   chipM.style.cssText = 'background:rgba(255,255,255,.22);border-radius:10px;padding:2px 8px';
   chipF.style.cssText = 'background:#e8590c;border-radius:10px;padding:2px 8px;display:none';
   chipX.textContent = '✕'; chipX.style.cssText = 'padding:0 4px;opacity:.8';
-  chip.appendChild(chipFn); chip.appendChild(chipM); chip.appendChild(chipTxt); chip.appendChild(chipF); chip.appendChild(chipX); document.body.appendChild(chip);
+  chip.appendChild(chipFn); chip.appendChild(chipM); chip.appendChild(chipTxt); chipL.textContent = '📋'; chipL.style.cssText = 'padding:0 4px;font-size:15px'; chip.appendChild(chipF); chip.appendChild(chipL); chip.appendChild(chipX); document.body.appendChild(chip);
+  // lista dos ultimos pacotes (so aparece ao tocar no 📋; nao pesa: guarda no maximo 40 e so desenha ao abrir)
+  var lista = document.createElement('div');
+  lista.style.cssText = 'position:fixed;top:92px;right:8px;width:min(360px,94vw);max-height:60vh;overflow:auto;z-index:2147483646;background:#fff;color:#222;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);font:13px system-ui,Arial,sans-serif;display:none';
+  document.body.appendChild(lista);
+  function desenharLista() {
+    var h = '<div style="position:sticky;top:0;background:#2d3277;color:#fff;padding:9px 12px;font-weight:700;display:flex;justify-content:space-between;border-radius:12px 12px 0 0"><span>📋 Últimos pacotes</span><span id="bpd-lx" style="padding:0 6px">✕</span></div>';
+    if (!HIST.length) h += '<div style="padding:14px;color:#666">Nenhum pacote ainda.</div>';
+    for (var i = HIST.length - 1; i >= 0; i--) {
+      var e = HIST[i], d = new Date(e.t), hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+      var st = e.s === 'ok' ? '✅' : e.s === 'fila' ? '⏳' : e.s === 'erro' ? '❌' : e.s === 'ret' ? '🧑 retirado' : e.s === 'desf' ? '↩ desfeito' : '';
+      h += '<div style="padding:7px 12px;border-top:1px solid #eee;display:flex;justify-content:space-between;gap:8px"><span><b>' + e.c + '</b><br><span style="color:#555">' + (e.p || '') + (e.mv ? ' (estava em ' + e.mv + ')' : '') + '</span></span><span style="text-align:right;white-space:nowrap">' + st + '<br><span style="color:#888">' + hh + '</span></span></div>';
+    }
+    lista.innerHTML = h;
+    var lx = lista.querySelector('#bpd-lx'); if (lx) lx.onclick = function () { lista.style.display = 'none'; };
+  }
+  chipL.addEventListener('click', function () { if (lista.style.display === 'block') lista.style.display = 'none'; else { desenharLista(); lista.style.display = 'block'; } });
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
   function desenharChip() {
     chipM.textContent = modo === 'fixa' ? '🔁 Fixa' : '🔁 Alternado';
@@ -231,7 +251,7 @@
 
   function enviar(pacote, prateleira) {
     var it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), pacote: pacote, prateleira: prateleira, operador: operador, ts: Date.now(), tent: 0 };
-    FILA.push(it); salvarFila(); desenharChip();
+    FILA.push(it); salvarFila(); desenharChip(); addHist({ id: it.id, c: pacote, p: prateleira, s: 'fila', k: 'arm' });
     processar(it, toast('⏳ ' + pacote + ' → ' + prateleira, 'env'));
   }
 
@@ -242,7 +262,7 @@
     post({ pacote: it.pacote, prateleira: it.prateleira, operador: it.operador }, function (err, j) {
       it.__busy = false; it.busy = false;
       if (!err && j && j.ok) {
-        tirarDaFila(it);
+        tirarDaFila(it); setHist(it.id, { s: 'ok', mv: (j.moved && j.prateleiraAnterior) ? j.prateleiraAnterior : '' });
         var x = tt(); x.className = 'bpd-toast' + (j.moved ? ' mov' : '');
         x.textContent = '✅ ' + it.pacote + ' → ' + it.prateleira + (j.moved && j.prateleiraAnterior ? ' (estava em ' + j.prateleiraAnterior + ')' : '');
         if (j.moved) beep('warn');
@@ -255,7 +275,7 @@
         setTimeout(function () { if (FILA.indexOf(it) >= 0) processar(it, t); }, Math.min(3000 * Math.pow(2, it.tent - 1), 60000));
         return;
       }
-      it.falhou = true; salvarFila(); desenharChip(); beep('err');
+      it.falhou = true; salvarFila(); desenharChip(); setHist(it.id, { s: 'erro' }); beep('err');
       var e = tt(); e.className = 'bpd-toast err';
       e.textContent = '❌ ' + it.pacote + ' NÃO salvou (' + motivo + '). Fica na fila. Toque para reenviar';
       e.onclick = function () { e.remove(); it.tent = 0; processar(it, toast('⏳ ' + it.pacote + ' → ' + it.prateleira, 'env')); };
@@ -280,7 +300,6 @@
     // Bipou outro pacote em vez da prateleira: troca o pacote pendente
     if (!modoEscolha && RE_PACOTE.test(v)) { var novo = v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
     var p = canonica(v);
-    if (!p && /^\d{1,2}$/.test(v)) { var nn = parseInt(v, 10); p = nn >= 1 && nn <= 42 ? '(L2) Prat ' + nn : nn >= 60 && nn <= 64 ? '(L1) Prat ' + nn : null; }
     if (!p) {
       elErr.textContent = 'Prateleira inválida: ' + v;
       elIn.value = ''; beep('err'); return;
@@ -558,7 +577,7 @@
       if (j.jaRetirado) { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : ''), prat, 'toque para fechar'); return; }
       if (j.bloqueado) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha · não alterado'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha'); return; }
-      beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod,
+      addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod,
         [{ txt: '↩ Desfazer (foi engano)', bg: 'rgba(255,255,255,.2)', cor: '#fff', fn: function (b2) { desfazer(cod, prat, b2); } }]);
     });
   }
@@ -567,7 +586,7 @@
     getJson(urlAcao('desfazer', cod), function (err, j) {
       bt.__busy = false;
       if (err || !j || !j.ok) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO DESFEZ', (err || (j && j.erro) || 'erro')); return; }
-      beep('warn'); mostrarCard('#495057', 'Pacote ' + cod, j.desfeito ? 'Retirada desfeita' : 'Nada a desfazer', 'planilha voltou ao normal · toque para fechar');
+      if (j.desfeito) addHist({ c: cod, p: prat, s: 'desf', k: 'ret' }); beep('warn'); mostrarCard('#495057', 'Pacote ' + cod, j.desfeito ? 'Retirada desfeita' : 'Nada a desfazer', 'planilha voltou ao normal · toque para fechar');
     });
   }
   // RETIRAR no FIM da entrega: aparece quando voce toca em "Ja o entreguei" ou quando o ML mostra "Voce entregou o pacote".
