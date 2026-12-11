@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.3.0
+// @version      2.4.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -454,10 +454,27 @@
   }
   setInterval(verTelaContinuar, 300);
 
+  // Tela laranja "Voce ja escaneou este pacote" -> Entendi: toca em Entendi sozinho (so essa tela; o aviso de
+  // "pacote de outro servico" NAO e pulado, porque indica erro). Mostra um aviso nosso no lugar.
+  var autoEntendi = getV('autoEntendi', true), _entClicado = false;
+  function verTelaEntendi() {
+    if (!autoEntendi) return;
+    var t = document.body.innerText || '';
+    if (!/Voc[eê] j[aá] escaneou este pacote/i.test(t)) { _entClicado = false; return; }
+    if (_entClicado) return;
+    var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
+    for (var i = 0; i < bts.length; i++) if (/^\s*Entendi\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
+    if (!bt) return;
+    _entClicado = true;
+    setTimeout(function () { try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }, 350);
+  }
+  setInterval(verTelaEntendi, 300);
+
   // ---------- menu do Tampermonkey ----------
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Modo: Fixa / Alternado', function () { trocarModo(); });
     GM_registerMenuCommand('Ligar/Desligar pular tela Continuar (PICK UP)', function () { autoContinuar = !autoContinuar; setV('autoContinuar', autoContinuar); toast('Pular tela Continuar: ' + (autoContinuar ? 'LIGADO' : 'DESLIGADO')); });
+    GM_registerMenuCommand('Ligar/Desligar pular tela Entendi (ja escaneado)', function () { autoEntendi = !autoEntendi; setV('autoEntendi', autoEntendi); toast('Pular tela Entendi: ' + (autoEntendi ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('Trocar operador', function () {
       var n = window.prompt('Operador (' + OPERADORES.join(', ') + '):', operador);
       if (n && n.trim()) { operador = n.trim(); setV('operador', operador); }
