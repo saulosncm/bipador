@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.0.0
+// @version      2.1.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -99,7 +99,7 @@
     '<div id="bpd-ops" style="display:none"><div class="l">👤 Quem está operando?</div><div id="bpd-opsb" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div></div>' +
     '<div class="l">📍 Bipe a prateleira</div><div style="display:flex;gap:6px"><input id="bpd-in" type="text" inputmode="numeric" placeholder="nº da prateleira (ex: 7)" autocomplete="off"><button id="bpd-ok" type="button" style="padding:0 14px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#3483fa;color:#fff">OK</button></div>' +
     '<select id="bpd-sel"><option value="">ou toque para escolher…</option></select>' +
-    '<div class="e" id="bpd-err"></div><div class="d">Esc = cancelar (pacote fica só no ML)</div>';
+    '<div class="e" id="bpd-err"></div><button id="bpd-x" type="button" style="margin-top:8px;width:100%;padding:10px;font-size:15px;font-weight:700;border:2px solid #999;border-radius:8px;background:#f1f3f5;color:#333">✕ Fechar (sem escolher)</button>';
   var toasts = document.createElement('div');
   toasts.id = 'bpd-toasts';
   document.body.appendChild(painel);
@@ -122,8 +122,8 @@
     chipF.style.background = falhou ? '#c92a2a' : '#e8590c';
   }
   chipF.addEventListener('click', function () { reenviarFila(true); });
-  chipTxt.addEventListener('click', function () { abrirEscolha(); });
-  chipX.addEventListener('click', function () { setShelf(''); toast('Prateleira fixa removida'); });
+  chipTxt.addEventListener('click', function () { if (modoEscolha && painel.style.display === 'block') fecharPainel(); else abrirEscolha(); });
+  chipX.addEventListener('click', function () { setShelf(''); if (modoEscolha) fecharPainel(); toast('Prateleira fixa removida'); });
   desenharChip();
   var elIn = painel.querySelector('#bpd-in');
   var elErr = painel.querySelector('#bpd-err');
@@ -138,7 +138,10 @@
   PRATELEIRAS.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p; elSel.appendChild(o); });
   painel.querySelector('#bpd-ok').addEventListener('click', function () { confirmarPrateleira(); });
   elIn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); confirmarPrateleira(); } });
-  elSel.addEventListener('change', function () { if (elSel.value) { elIn.value = elSel.value; confirmarPrateleira(); elSel.value = ''; } });
+  function aoEscolherSelect() { var v = elSel.value; if (v) { elIn.value = v; try { elSel.blur(); } catch (e) {} confirmarPrateleira(); elSel.value = ''; } }
+  elSel.addEventListener('change', aoEscolherSelect);
+  elSel.addEventListener('input', aoEscolherSelect);
+  painel.querySelector('#bpd-x').addEventListener('click', function () { fecharPainel(); });
 
   // ---------- estado ----------
   var buf = '', ultimoTs = 0;
@@ -155,7 +158,7 @@
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
     modoEscolha = false; elT.textContent = 'Pacote bipado';
     pendente = pacote; _feitos[pacote] = { ts: Date.now(), p: '' };
-    focoAnterior = document.activeElement;
+    focoAnterior = painel.contains(document.activeElement) ? focoAnterior : document.activeElement;
     elPac.textContent = pacote;
     elIn.value = ''; elErr.textContent = '';
     painel.style.display = 'block';
@@ -163,7 +166,7 @@
   }
 
   function abrirEscolha() {
-    pendente = null; modoEscolha = true; focoAnterior = document.activeElement;
+    pendente = null; modoEscolha = true; focoAnterior = painel.contains(document.activeElement) ? focoAnterior : document.activeElement;
     elT.textContent = 'Prateleira fixa (vale para os próximos pacotes)'; elPac.textContent = shelfAtual || '(nenhuma)';
     elIn.value = ''; elErr.textContent = ''; elOps.style.display = 'none'; painel.style.display = 'block';
     try { elIn.focus(); } catch (e) {}
@@ -171,6 +174,7 @@
   function fecharPainel() {
     modoEscolha = false; pendente = null; painel.style.display = 'none';
     elIn.value = ''; elErr.textContent = '';
+    try { elIn.blur(); elSel.blur(); } catch (e) {}
     try { if (focoAnterior && focoAnterior.focus) focoAnterior.focus(); } catch (e) {}
     focoAnterior = null;
   }
@@ -279,6 +283,10 @@
 
     // Painel aberto: este script assume o teclado (o foco do ML pode "roubar" as teclas)
     if (pendente || modoEscolha) {
+      if (e.target === elIn || e.target === elSel) {   // digitando no proprio campo (teclado do celular): deixa digitar normal
+        if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); confirmarPrateleira(); }
+        return;
+      }
       if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); confirmarPrateleira(); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fecharPainel(); }
       else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); elIn.value = elIn.value.slice(0, -1); }
