@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.6.0
+// @version      2.7.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -140,7 +140,7 @@
     desenharChip(); toast(modo === 'fixa' ? 'Modo FIXA: escolha a prateleira e bipe os pacotes' : 'Modo ALTERNADO: bipe pacote, depois prateleira');
   }
   chipM.addEventListener('click', trocarModo);
-  chipTxt.addEventListener('click', function () { if (modo === 'alternado') return; if (modoEscolha && painel.style.display === 'block') fecharPainel(); else abrirEscolha(); });
+  chipTxt.addEventListener('click', function () { if (funcao === 'retirada' || modo === 'alternado') return; if (modoEscolha && painel.style.display === 'block') fecharPainel(); else abrirEscolha(); });
   chipX.addEventListener('click', function () { setShelf(''); if (modoEscolha) fecharPainel(); toast('Prateleira fixa removida'); });
   desenharChip();
   var elIn = painel.querySelector('#bpd-in');
@@ -483,6 +483,21 @@
     setTimeout(function () { try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }, 350);
   }
   setInterval(verTelaEntendi, 300);
+
+  // RETIRADA: depois de ler o QR do cliente, o ML mostra "Identifique o pacote" com o codigo do pacote na tela.
+  // Le esse numero (11 digitos) e mostra a prateleira sozinho. So na funcao Retirada; nao grava nada.
+  var _identCod = '';
+  function verTelaIdentifique() {
+    if (funcao !== 'retirada' || !ativo) return;
+    var t = document.body.innerText || '';
+    if (!/Identifique o pacote|Busca este pacote/i.test(t)) { _identCod = ''; return; }
+    var m = t.match(/(?:^|\D)(\d{11})(?!\d)/);
+    if (!m || m[1] === _identCod) return;
+    _identCod = m[1]; _ultCons = m[1]; _ultConsTs = Date.now();
+    if (diag) toast('🔎 tela: ' + m[1], 'env');
+    consultar(m[1]);
+  }
+  setInterval(verTelaIdentifique, 400);
 
   // ---------- RETIRADA: mostra a prateleira do pacote (consulta so de leitura) ----------
   var _ultCons = '', _ultConsTs = 0, _consSeq = 0;
