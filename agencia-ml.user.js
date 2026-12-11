@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.9.0
+// @version      2.0.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -59,6 +59,7 @@
   var ativo = getV('ativo', true);
   var operador = getV('operador', '') || 'ML Places';   // sem pedir nome; troque pelo menu se quiser
   var urlScript = getV('url', URL_PADRAO);
+  var FILA = (function () { var f = getV('fila', []); return Array.isArray(f) ? f : []; })();   // envios ainda nao confirmados (guardados no aparelho)
 
   // ---------- som ----------
   var _ac = null;
@@ -107,14 +108,20 @@
   var elT = painel.querySelector('.t');
   var chip = document.createElement('div');
   chip.style.cssText = 'position:fixed;top:52px;right:8px;z-index:2147483646;background:#2d3277;color:#fff;border-radius:18px;padding:7px 12px;font:700 13px system-ui,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center';
-  var chipTxt = document.createElement('span'), chipX = document.createElement('span');
+  var chipTxt = document.createElement('span'), chipX = document.createElement('span'), chipF = document.createElement('span');
+  chipF.style.cssText = 'background:#e8590c;border-radius:10px;padding:2px 8px;display:none';
   chipX.textContent = '✕'; chipX.style.cssText = 'padding:0 4px;opacity:.8';
-  chip.appendChild(chipTxt); chip.appendChild(chipX); document.body.appendChild(chip);
+  chip.appendChild(chipTxt); chip.appendChild(chipF); chip.appendChild(chipX); document.body.appendChild(chip);
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
   function desenharChip() {
     chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
     chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277';
+    var nf = FILA.length, falhou = FILA.some(function (i) { return i.falhou; });
+    chipF.style.display = nf ? 'inline' : 'none';
+    chipF.textContent = (falhou ? '❌ ' : '⏳ ') + nf + ' na fila ↻';
+    chipF.style.background = falhou ? '#c92a2a' : '#e8590c';
   }
+  chipF.addEventListener('click', function () { reenviarFila(true); });
   chipTxt.addEventListener('click', function () { abrirEscolha(); });
   chipX.addEventListener('click', function () { setShelf(''); toast('Prateleira fixa removida'); });
   desenharChip();
@@ -195,25 +202,52 @@
     }
   }
 
-  function enviar(pacote, prateleira, tentativa, t) {
-    t = t || toast('⏳ ' + pacote + ' → ' + prateleira, 'env');
-    post({ pacote: pacote, prateleira: prateleira, operador: operador }, function (err, j) {
+  // Fila guardada no aparelho: cada envio so sai da fila quando o servidor confirma.
+  // Se a pagina fechar antes, ele continua na fila e e reenviado na proxima vez que o ML abrir.
+  function salvarFila() { try { setV('fila', FILA.map(function (i) { return { id: i.id, pacote: i.pacote, prateleira: i.prateleira, operador: i.operador, ts: i.ts, tent: i.tent || 0, falhou: !!i.falhou }; })); } catch (e) {} }
+  function tirarDaFila(it) { FILA = FILA.filter(function (x) { return x !== it; }); salvarFila(); desenharChip(); }
+
+  function enviar(pacote, prateleira) {
+    var it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), pacote: pacote, prateleira: prateleira, operador: operador, ts: Date.now(), tent: 0 };
+    FILA.push(it); salvarFila(); desenharChip();
+    processar(it, toast('⏳ ' + pacote + ' → ' + prateleira, 'env'));
+  }
+
+  function processar(it, t) {
+    if (it.__busy) return;
+    it.__busy = true; it.busy = true; it.tent = (it.tent || 0) + 1; it.falhou = false;
+    var tt = function () { return t && t.isConnected ? t : (t = toast('', 'env')); };
+    post({ pacote: it.pacote, prateleira: it.prateleira, operador: it.operador }, function (err, j) {
+      it.__busy = false; it.busy = false;
       if (!err && j && j.ok) {
-        t.className = 'bpd-toast' + (j.moved ? ' mov' : '');
-        t.textContent = '✅ ' + pacote + ' → ' + prateleira + (j.moved && j.prateleiraAnterior ? ' (estava em ' + j.prateleiraAnterior + ')' : '');
+        tirarDaFila(it);
+        var x = tt(); x.className = 'bpd-toast' + (j.moved ? ' mov' : '');
+        x.textContent = '✅ ' + it.pacote + ' → ' + it.prateleira + (j.moved && j.prateleiraAnterior ? ' (estava em ' + j.prateleiraAnterior + ')' : '');
         if (j.moved) beep('warn');
-        setTimeout(function () { t.remove(); }, 6000);
+        setTimeout(function () { x.remove(); }, 6000);
         return;
       }
       var motivo = err || (j && j.erro) || 'erro';
-      if ((tentativa || 1) < 3) {
-        setTimeout(function () { enviar(pacote, prateleira, (tentativa || 1) + 1, t); }, 3000 * (tentativa || 1));
+      if (it.tent < 6) {   // tenta de novo sozinho (3s, 6s, 12s, 24s, 48s)
+        if (t && t.isConnected) t.textContent = '↻ ' + it.pacote + ' tentando de novo (' + it.tent + ')…';
+        setTimeout(function () { if (FILA.indexOf(it) >= 0) processar(it, t); }, Math.min(3000 * Math.pow(2, it.tent - 1), 60000));
         return;
       }
-      beep('err');
-      t.className = 'bpd-toast err';
-      t.textContent = '❌ ' + pacote + ' NÃO salvou (' + motivo + '). Clique para reenviar';
-      t.onclick = function () { t.className = 'bpd-toast env'; enviar(pacote, prateleira, 1, t); };
+      it.falhou = true; salvarFila(); desenharChip(); beep('err');
+      var e = tt(); e.className = 'bpd-toast err';
+      e.textContent = '❌ ' + it.pacote + ' NÃO salvou (' + motivo + '). Fica na fila. Toque para reenviar';
+      e.onclick = function () { e.remove(); it.tent = 0; processar(it, toast('⏳ ' + it.pacote + ' → ' + it.prateleira, 'env')); };
+    });
+  }
+
+  function reenviarFila(manual) {
+    var lista = FILA.slice();
+    if (manual && !lista.length) { toast('Fila vazia'); return; }
+    lista.forEach(function (it, n) {
+      if (it.__busy) return;
+      if (Date.now() - it.ts > 24 * 3600 * 1000) { tirarDaFila(it); toast('Descartado (mais de 24h): ' + it.pacote, 'mov'); return; }
+      if (manual) it.tent = 0;
+      setTimeout(function () { if (FILA.indexOf(it) >= 0) processar(it, toast('⏳ ' + it.pacote + ' → ' + it.prateleira + ' (fila)', 'env')); }, 600 * n);
     });
   }
 
@@ -374,6 +408,7 @@
     clearTimeout(_deb); _deb = setTimeout(checarContador, 400);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
   setTimeout(function () { checarContador(); if (_ultN === null) _ultN = 0; }, 1500);
+  setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
   // ---------- menu do Tampermonkey ----------
   if (typeof GM_registerMenuCommand === 'function') {
