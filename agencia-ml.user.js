@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.5.0
+// @version      1.6.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -57,7 +57,7 @@
   }
 
   var ativo = getV('ativo', true);
-  var operador = getV('operador', '');
+  var operador = getV('operador', '') || 'ML Places';   // sem pedir nome; troque pelo menu se quiser
   var urlScript = getV('url', URL_PADRAO);
 
   // ---------- som ----------
@@ -126,7 +126,6 @@
   function abrirPainel(pacote) {
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
     pendente = pacote; _feitos[pacote] = Date.now();
-    elOps.style.display = operador ? 'none' : 'block';
     focoAnterior = document.activeElement;
     elPac.textContent = pacote;
     elIn.value = ''; elErr.textContent = '';
@@ -200,7 +199,6 @@
       elErr.textContent = 'Prateleira inválida: ' + v;
       elIn.value = ''; beep('err'); return;
     }
-    if (!operador) { elErr.textContent = 'Escolha quem está operando'; beep('err'); return; }
     var pac = pendente;
     beep('ok');
     fecharPainel();
