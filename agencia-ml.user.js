@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.1.0
+// @version      1.2.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -245,6 +245,7 @@
     if (pendente && pr) { elIn.value = cod; confirmarPrateleira(); return; }
     if (ehPac) abrirPainel(cod);
   }
+  window.addEventListener('bpd-rede', function (e) { if (diag) toast('🌐 ' + e.detail, 'env'); });
   window.addEventListener('bpd-codigo', function (e) { onCodigo(e.detail, 'camera'); });
   function hookBarcode(w) {
     try {
@@ -269,6 +270,10 @@
       BD.prototype.detect = function () { return o.apply(this, arguments).then(function (r) {
         (r || []).forEach(function (b) { window.dispatchEvent(new CustomEvent('bpd-codigo', { detail: String(b.rawValue || '') })); }); return r; }); };
       BD.prototype.__bpd = true;
+    } + ')();(' + function () {   // so para diagnostico: mostra chamadas de rede que citam um codigo
+      function avisa(u) { try { u = String(u && u.url ? u.url : u).split('?')[0]; if (/\d{8,15}/.test(u)) window.dispatchEvent(new CustomEvent('bpd-rede', { detail: u.slice(-90) })); } catch (e) {} }
+      var f = window.fetch; if (f) window.fetch = function (a) { avisa(a); return f.apply(this, arguments); };
+      var o = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { avisa(u); return o.apply(this, arguments); };
     } + ')()';
     document.documentElement.appendChild(sc); sc.remove();
   } catch (e) {}
