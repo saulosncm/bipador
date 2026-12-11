@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.8.0
+// @version      1.9.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -143,11 +143,11 @@
 
   function abrirPainel(pacote) {
     if (shelfAtual && pacote) {   // prateleira fixa: envia direto, sem painel
-      _feitos[pacote] = Date.now(); beep('ok'); enviar(pacote, shelfAtual, 1); return;
+      _feitos[pacote] = { ts: Date.now(), p: shelfAtual }; beep('ok'); enviar(pacote, shelfAtual, 1); return;
     }
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
     modoEscolha = false; elT.textContent = 'Pacote bipado';
-    pendente = pacote; _feitos[pacote] = Date.now();
+    pendente = pacote; _feitos[pacote] = { ts: Date.now(), p: '' };
     focoAnterior = document.activeElement;
     elPac.textContent = pacote;
     elIn.value = ''; elErr.textContent = '';
@@ -232,6 +232,7 @@
     if (modoEscolha) { setShelf(p); beep('ok'); fecharPainel(); toast('📍 Prateleira fixa: ' + p); return; }
     var pac = pendente;
     setShelf(p);   // a prateleira escolhida fica fixa para os proximos pacotes
+    _feitos[pac] = { ts: Date.now(), p: p };
     beep('ok');
     fecharPainel();
     enviar(pac, p, 1);
@@ -272,11 +273,13 @@
     cod = String(cod || '').trim();
     if (!ativo || !cod) return;
     var agora = Date.now();
-    if (cod === ultimoCod && agora - ultimoCodTs < 5000) return;   // camera repete a mesma leitura
+    var chave = cod + '|' + shelfAtual;
+    if (chave === ultimoCod && agora - ultimoCodTs < 5000) return;   // camera repete a mesma leitura
     var ehPac = RE_PACOTE.test(cod), pr = canonica(cod);
     if (!ehPac && !((pendente || modoEscolha) && pr)) return;
-    if (ehPac && (pendente === cod || (_feitos[cod] && agora - _feitos[cod] < 180000))) return;
-    ultimoCod = cod; ultimoCodTs = agora;
+    // mesmo pacote de novo: so reenvia se a prateleira fixa mudou (assim o pacote troca de prateleira)
+    if (ehPac && (pendente === cod || (_feitos[cod] && agora - _feitos[cod].ts < 180000 && _feitos[cod].p === shelfAtual))) return;
+    ultimoCod = chave; ultimoCodTs = agora;
     if (diag) toast('🔎 ' + fonte + ': ' + cod, 'env');
     if ((pendente || modoEscolha) && pr) { elIn.value = cod; confirmarPrateleira(); return; }
     if (ehPac) abrirPainel(cod);
