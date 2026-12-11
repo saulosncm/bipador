@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.8.1
+// @version      2.9.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -347,9 +347,8 @@
     var ehPac = RE_PACOTE.test(cod), pr = canonica(cod);
     if (!ehPac && !((pendente || modoEscolha) && pr)) return;
     if (funcao === 'retirada') {   // retirada: so consulta e mostra a prateleira (nao grava nada)
-      if (!ehPac || (cod === _ultCons && agora - _ultConsTs < 15000)) return;
+      if (!/^\d{11}$/.test(cod) || (cod === _ultCons && agora - _ultConsTs < 15000)) return;   // so o numero de 11 digitos (ignora o id curto da etiqueta)
       _ultCons = cod; _ultConsTs = agora;
-      if (diag) toast('🔎 ' + fonte + ': ' + cod, 'env');
       consultar(cod); return;
     }
     // mesmo pacote de novo: so reenvia se a prateleira fixa mudou (assim o pacote troca de prateleira)
@@ -494,7 +493,6 @@
     var m = t.match(/(?:^|\D)(\d{11})(?!\d)/);
     if (!m || m[1] === _identCod) return;
     _identCod = m[1]; _ultCons = m[1]; _ultConsTs = Date.now();
-    if (diag) toast('🔎 tela: ' + m[1], 'env');
     consultar(m[1]);
   }
   setInterval(verTelaIdentifique, 400);
@@ -542,8 +540,9 @@
       var prat = j.prateleira || 'SEM PRATELEIRA';
       if (j.status === '*Retirado') { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : '') + ' · pacote ' + cod, prat, 'toque para fechar'); return; }
       if (j.status) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha: ' + j.status + ' · toque para fechar'); return; }
-      if (!j.prateleira) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod, 'SEM PRATELEIRA', 'esta na planilha, mas sem prateleira cadastrada', [{ txt: '✅ RETIRAR', bg: '#fff', cor: '#e8590c', fn: function (bt) { retirar(cod, prat, bt); } }]); return; }
-      beep('ok'); mostrarCard('#2b8a3e', '📍 Pacote ' + cod + ' está em', prat, 'toque fora do botão para fechar', [{ txt: '✅ RETIRAR (marcar retirado)', bg: '#fff', cor: '#2b8a3e', fn: function (bt) { retirar(cod, prat, bt); } }]);
+      _ultInfo = { cod: cod, prat: prat, ts: Date.now() }; _btnCod = '';
+      if (!j.prateleira) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod, 'SEM PRATELEIRA', 'esta na planilha, mas sem prateleira cadastrada · toque para fechar'); return; }
+      beep('ok'); mostrarCard('#2b8a3e', '📍 Pacote ' + cod + ' está em', prat, 'toque para fechar');
     });
   }
   // marca o pacote como retirado na planilha (coluna A "*Retirado" + coluna E data/hora). Um toque por pacote.
@@ -571,6 +570,26 @@
       beep('warn'); mostrarCard('#495057', 'Pacote ' + cod, j.desfeito ? 'Retirada desfeita' : 'Nada a desfazer', 'planilha voltou ao normal · toque para fechar');
     });
   }
+  // RETIRAR no FIM da entrega: aparece quando voce toca em "Ja o entreguei" ou quando o ML mostra "Voce entregou o pacote".
+  var _ultInfo = null, _btnCod = '';
+  function mostrarBotaoRetirar() {
+    if (funcao !== 'retirada' || !_ultInfo || Date.now() - _ultInfo.ts > 15 * 60 * 1000) return;
+    if (_btnCod === _ultInfo.cod) return;   // ja mostrado para este pacote
+    _btnCod = _ultInfo.cod;
+    var cod = _ultInfo.cod, prat = _ultInfo.prat;
+    beep('ok');
+    mostrarCard('#2b8a3e', 'Entrega concluída · pacote ' + cod, prat, 'toque fora do botão para fechar',
+      [{ txt: '✅ RETIRAR (marcar retirado)', bg: '#fff', cor: '#2b8a3e', fn: function (bt) { retirar(cod, prat, bt); } }]);
+  }
+  document.addEventListener('click', function (e) {
+    if (funcao !== 'retirada') return;
+    var el = e.target && e.target.closest ? e.target.closest('button,a,[role=button]') : null;
+    if (el && /^\s*(J[aá] o entreguei|Entregar pacote)\s*$/i.test(el.textContent || '')) setTimeout(mostrarBotaoRetirar, 150);
+  }, true);
+  setInterval(function () {
+    if (funcao !== 'retirada') return;
+    if (/Voc[eê] entregou (o|esse) pacote/i.test(document.body.innerText || '')) mostrarBotaoRetirar();
+  }, 500);
   function trocarFuncao() {
     funcao = funcao === 'armazenagem' ? 'retirada' : 'armazenagem'; setV('funcao', funcao);
     if (modoEscolha || pendente) fecharPainel();
