@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.5.0
+// @version      2.6.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -61,7 +61,7 @@
   var urlScript = getV('url', URL_PADRAO);
   var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
   var funcao = getV('funcao', 'armazenagem') === 'retirada' ? 'retirada' : 'armazenagem';   // armazenagem: guarda o pacote na prateleira | retirada: mostra a prateleira do pacote
-  var URL_CONSULTA_PADRAO = 'https://script.google.com/macros/s/AKfycbwPRm0OaaSxACBPpKvR53fgEetzm6l9_pmtrUoOmNHCDCwGCc3KUadX0Rk9zSW3bVFt/exec';   // script SO DE LEITURA (consulta)
+  var URL_CONSULTA_PADRAO = 'https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec';   // script SO DE LEITURA (consulta)
   var urlConsulta = getV('urlConsulta', URL_CONSULTA_PADRAO);
   var FILA = (function () { var f = getV('fila', []); return Array.isArray(f) ? f : []; })();   // envios ainda nao confirmados (guardados no aparelho)
 
