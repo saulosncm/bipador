@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.4.0
+// @version      1.5.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -95,6 +95,7 @@
   var painel = document.createElement('div');
   painel.id = 'bpd-painel';
   painel.innerHTML = '<div class="t">Pacote bipado</div><div class="p" id="bpd-pac"></div>' +
+    '<div id="bpd-ops" style="display:none"><div class="l">👤 Quem está operando?</div><div id="bpd-opsb" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div></div>' +
     '<div class="l">📍 Bipe a prateleira</div><input id="bpd-in" type="text" readonly autocomplete="off">' +
     '<select id="bpd-sel"><option value="">ou toque para escolher…</option></select>' +
     '<div class="e" id="bpd-err"></div><div class="d">Esc = cancelar (pacote fica só no ML)</div>';
@@ -106,23 +107,26 @@
   var elIn = painel.querySelector('#bpd-in');
   var elErr = painel.querySelector('#bpd-err');
   var elSel = painel.querySelector('#bpd-sel');
+  var elOps = painel.querySelector('#bpd-ops'), elOpsB = painel.querySelector('#bpd-opsb');
+  OPERADORES.forEach(function (n) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = n;
+    b.style.cssText = 'flex:1 1 40%;padding:10px;font-size:15px;border:2px solid #3483fa;border-radius:8px;background:#fff;color:#2d3277;font-weight:700';
+    b.addEventListener('click', function () { operador = n; setV('operador', n); elOps.style.display = 'none'; });
+    elOpsB.appendChild(b);
+  });
   PRATELEIRAS.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p; elSel.appendChild(o); });
   elSel.addEventListener('change', function () { if (elSel.value) { elIn.value = elSel.value; confirmarPrateleira(); elSel.value = ''; } });
 
   // ---------- estado ----------
   var buf = '', ultimoTs = 0;
   var pendente = null;      // pacote aguardando prateleira
+  var _feitos = {};         // pacotes ja tratados (evita reabrir o painel por leituras repetidas)
   var focoAnterior = null;
 
   function abrirPainel(pacote) {
-    if (!operador) {
-      var n = window.prompt('Quem esta operando? Digite exatamente um destes nomes:\n' + OPERADORES.join(', '), '');
-      n = (n || '').trim();
-      if (!n) return;
-      operador = n; setV('operador', operador);
-    }
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
-    pendente = pacote;
+    pendente = pacote; _feitos[pacote] = Date.now();
+    elOps.style.display = operador ? 'none' : 'block';
     focoAnterior = document.activeElement;
     elPac.textContent = pacote;
     elIn.value = ''; elErr.textContent = '';
@@ -196,6 +200,7 @@
       elErr.textContent = 'Prateleira inválida: ' + v;
       elIn.value = ''; beep('err'); return;
     }
+    if (!operador) { elErr.textContent = 'Escolha quem está operando'; beep('err'); return; }
     var pac = pendente;
     beep('ok');
     fecharPainel();
@@ -240,6 +245,7 @@
     if (cod === ultimoCod && agora - ultimoCodTs < 5000) return;   // camera repete a mesma leitura
     var ehPac = RE_PACOTE.test(cod), pr = canonica(cod);
     if (!ehPac && !(pendente && pr)) return;
+    if (ehPac && (pendente === cod || (_feitos[cod] && agora - _feitos[cod] < 180000))) return;
     ultimoCod = cod; ultimoCodTs = agora;
     if (diag) toast('🔎 ' + fonte + ': ' + cod, 'env');
     if (pendente && pr) { elIn.value = cod; confirmarPrateleira(); return; }
@@ -247,7 +253,6 @@
   }
   window.addEventListener('bpd-rede', function (e) {
     var d = {}; try { d = JSON.parse(e.detail); } catch (x) {}
-    if (diag && d.c) toast('🌐 ' + d.u + ' → ' + d.c, 'env');
     if (d.c && document.querySelector('video')) onCodigo(d.c, 'rede');
   });
   window.addEventListener('bpd-codigo', function (e) { onCodigo(e.detail, 'camera'); });
