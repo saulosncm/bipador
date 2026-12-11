@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.3.0
+// @version      1.4.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -232,7 +232,7 @@
   // O leitor por camera do ML nao gera teclas. Captamos o codigo lido por:
   //  (a) BarcodeDetector.detect (se a pagina usa a API nativa do navegador)
   //  (b) mudanca de URL / texto novo na tela contendo o codigo, so em pagina com <video>
-  var ultimoCod = '', ultimoCodTs = 0, diag = !!getV('diag', false);
+  var ultimoCod = '', ultimoCodTs = 0, diag = !!getV('diag2', true);
   function onCodigo(cod, fonte) {
     cod = String(cod || '').trim();
     if (!ativo || !cod) return;
@@ -245,7 +245,11 @@
     if (pendente && pr) { elIn.value = cod; confirmarPrateleira(); return; }
     if (ehPac) abrirPainel(cod);
   }
-  window.addEventListener('bpd-rede', function (e) { if (diag) toast('🌐 ' + e.detail, 'env'); });
+  window.addEventListener('bpd-rede', function (e) {
+    var d = {}; try { d = JSON.parse(e.detail); } catch (x) {}
+    if (diag && d.c) toast('🌐 ' + d.u + ' → ' + d.c, 'env');
+    if (d.c && document.querySelector('video')) onCodigo(d.c, 'rede');
+  });
   window.addEventListener('bpd-codigo', function (e) { onCodigo(e.detail, 'camera'); });
   function hookBarcode(w) {
     try {
@@ -270,10 +274,20 @@
       BD.prototype.detect = function () { return o.apply(this, arguments).then(function (r) {
         (r || []).forEach(function (b) { window.dispatchEvent(new CustomEvent('bpd-codigo', { detail: String(b.rawValue || '') })); }); return r; }); };
       BD.prototype.__bpd = true;
-    } + ')();(' + function () {   // so para diagnostico: mostra chamadas de rede que citam um codigo
-      function avisa(u) { try { u = String(u && u.url ? u.url : u).split('?')[0]; if (/\d{8,15}/.test(u)) window.dispatchEvent(new CustomEvent('bpd-rede', { detail: u.slice(-90) })); } catch (e) {} }
-      var f = window.fetch; if (f) window.fetch = function (a) { avisa(a); return f.apply(this, arguments); };
-      var o = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { avisa(u); return o.apply(this, arguments); };
+    } + ')();(' + function () {   // rede: acha codigo de pacote (11 digitos) em chamadas ao proprio ML Places
+      function acha(url, body) {
+        try {
+          url = String(url && url.url ? url.url : url);
+          if (/melidata|metrics|analytics|\.(js|css|png|svg|woff2?)(\?|$)/i.test(url)) return;
+          var txt = url.split('?')[0] + ' ' + (typeof body === 'string' ? body : '');
+          var m = txt.match(/(?:^|\D)(\d{11})(?!\d)/);
+          window.dispatchEvent(new CustomEvent('bpd-rede', { detail: JSON.stringify({ u: url.split('?')[0].slice(-70), c: m ? m[1] : '' }) }));
+        } catch (e) {}
+      }
+      var f = window.fetch; if (f) window.fetch = function (a, o) { acha(a, o && o.body); return f.apply(this, arguments); };
+      var op = XMLHttpRequest.prototype.open, sd = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (m, u) { this.__bu = u; return op.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function (b) { acha(this.__bu, b); return sd.apply(this, arguments); };
     } + ')()';
     document.documentElement.appendChild(sc); sc.remove();
   } catch (e) {}
@@ -303,11 +317,14 @@
     return { txt: t, nums: r };
   }
   function checarContador() {
-    if (!document.querySelector('video')) { _ultN = null; return; }
-    var d = numerosDaTela(), c = d.txt.match(/(\d+)\s+pacotes?\s+recebidos?/i);
+    var d = numerosDaTela();
+    var esc = /\bpacotes?\s+escaneados?/i.test(d.txt);
+    if (!document.querySelector('video') && !esc) { _ultN = null; return; }
+    var c = d.txt.match(/(\d+)\s+pacotes?\s+recebidos?/i);
     var novos = d.nums.filter(function (n) { return !_vistos[n]; });
     d.nums.forEach(function (n) { _vistos[n] = 1; });
-    if (!c) return;
+    if (esc && novos.length) { onCodigo(novos[novos.length - 1], 'lista'); return; }
+    if (!c) { if (_ultN === null) _ultN = 0; return; }
     var n = parseInt(c[1], 10);
     if (_ultN !== null && n > _ultN) {
       if (novos.length) onCodigo(novos[novos.length - 1], 'lista');
@@ -318,7 +335,7 @@
   new MutationObserver(function () {
     clearTimeout(_deb); _deb = setTimeout(checarContador, 400);
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
-  setTimeout(checarContador, 1500);
+  setTimeout(function () { checarContador(); if (_ultN === null) _ultN = 0; }, 1500);
 
   // ---------- menu do Tampermonkey ----------
   if (typeof GM_registerMenuCommand === 'function') {
@@ -330,7 +347,7 @@
       ativo = !ativo; setV('ativo', ativo); toast(ativo ? 'Prateleira no ML: LIGADO' : 'Prateleira no ML: DESLIGADO');
     });
     GM_registerMenuCommand('Diagnostico (mostra o que foi lido)', function () {
-      diag = !diag; setV('diag', diag); toast('Diagnostico: ' + (diag ? 'LIGADO' : 'DESLIGADO'));
+      diag = !diag; setV('diag2', diag); toast('Diagnostico: ' + (diag ? 'LIGADO' : 'DESLIGADO'));
     });
     GM_registerMenuCommand('Alterar URL do script', function () {
       var u = window.prompt('URL do Apps Script (/exec):', urlScript);
