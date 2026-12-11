@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.2.0
+// @version      1.3.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -294,6 +294,31 @@
       if (RE_PACOTE.test(txt)) { onCodigo(txt, 'tela'); return; }
     }
   }).observe(document.body, { childList: true, subtree: true });
+
+  // (c) Contador "N pacote(s) recebido(s)" do ML: quando sobe, pega o codigo novo que apareceu na tela
+  var _vistos = {}, _ultN = null, _deb = null;
+  function numerosDaTela() {
+    var t = (document.body.innerText || ''), r = [], m, re = /\b\d{8,15}\b/g;
+    while ((m = re.exec(t))) r.push(m[0]);
+    return { txt: t, nums: r };
+  }
+  function checarContador() {
+    if (!document.querySelector('video')) { _ultN = null; return; }
+    var d = numerosDaTela(), c = d.txt.match(/(\d+)\s+pacotes?\s+recebidos?/i);
+    var novos = d.nums.filter(function (n) { return !_vistos[n]; });
+    d.nums.forEach(function (n) { _vistos[n] = 1; });
+    if (!c) return;
+    var n = parseInt(c[1], 10);
+    if (_ultN !== null && n > _ultN) {
+      if (novos.length) onCodigo(novos[novos.length - 1], 'lista');
+      else if (diag) toast('⚠ contador subiu para ' + n + ' mas nao achei codigo na tela', 'mov');
+    }
+    _ultN = n;
+  }
+  new MutationObserver(function () {
+    clearTimeout(_deb); _deb = setTimeout(checarContador, 400);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  setTimeout(checarContador, 1500);
 
   // ---------- menu do Tampermonkey ----------
   if (typeof GM_registerMenuCommand === 'function') {
