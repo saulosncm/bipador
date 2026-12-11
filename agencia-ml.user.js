@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      1.7.0
+// @version      1.8.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -104,6 +104,20 @@
   document.body.appendChild(painel);
   document.body.appendChild(toasts);
   var elPac = painel.querySelector('#bpd-pac');
+  var elT = painel.querySelector('.t');
+  var chip = document.createElement('div');
+  chip.style.cssText = 'position:fixed;top:52px;right:8px;z-index:2147483646;background:#2d3277;color:#fff;border-radius:18px;padding:7px 12px;font:700 13px system-ui,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center';
+  var chipTxt = document.createElement('span'), chipX = document.createElement('span');
+  chipX.textContent = '✕'; chipX.style.cssText = 'padding:0 4px;opacity:.8';
+  chip.appendChild(chipTxt); chip.appendChild(chipX); document.body.appendChild(chip);
+  function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
+  function desenharChip() {
+    chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
+    chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277';
+  }
+  chipTxt.addEventListener('click', function () { abrirEscolha(); });
+  chipX.addEventListener('click', function () { setShelf(''); toast('Prateleira fixa removida'); });
+  desenharChip();
   var elIn = painel.querySelector('#bpd-in');
   var elErr = painel.querySelector('#bpd-err');
   var elSel = painel.querySelector('#bpd-sel');
@@ -122,11 +136,17 @@
   // ---------- estado ----------
   var buf = '', ultimoTs = 0;
   var pendente = null;      // pacote aguardando prateleira
+  var modoEscolha = false;  // painel aberto so para escolher a prateleira fixa
+  var shelfAtual = (function () { var o = getV('shelf', null); return o && o.p && Date.now() - o.ts < 4 * 3600 * 1000 ? o.p : ''; })();
   var _feitos = {};         // pacotes ja tratados (evita reabrir o painel por leituras repetidas)
   var focoAnterior = null;
 
   function abrirPainel(pacote) {
+    if (shelfAtual && pacote) {   // prateleira fixa: envia direto, sem painel
+      _feitos[pacote] = Date.now(); beep('ok'); enviar(pacote, shelfAtual, 1); return;
+    }
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
+    modoEscolha = false; elT.textContent = 'Pacote bipado';
     pendente = pacote; _feitos[pacote] = Date.now();
     focoAnterior = document.activeElement;
     elPac.textContent = pacote;
@@ -135,8 +155,14 @@
     try { elIn.focus(); } catch (e) {}
   }
 
+  function abrirEscolha() {
+    pendente = null; modoEscolha = true; focoAnterior = document.activeElement;
+    elT.textContent = 'Prateleira fixa (vale para os próximos pacotes)'; elPac.textContent = shelfAtual || '(nenhuma)';
+    elIn.value = ''; elErr.textContent = ''; elOps.style.display = 'none'; painel.style.display = 'block';
+    try { elIn.focus(); } catch (e) {}
+  }
   function fecharPainel() {
-    pendente = null; painel.style.display = 'none';
+    modoEscolha = false; pendente = null; painel.style.display = 'none';
     elIn.value = ''; elErr.textContent = '';
     try { if (focoAnterior && focoAnterior.focus) focoAnterior.focus(); } catch (e) {}
     focoAnterior = null;
@@ -196,14 +222,16 @@
     var v = elIn.value.trim();
     if (!v) return;
     // Bipou outro pacote em vez da prateleira: troca o pacote pendente
-    if (RE_PACOTE.test(v)) { var novo = v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
+    if (!modoEscolha && RE_PACOTE.test(v)) { var novo = v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
     var p = canonica(v);
     if (!p && /^\d{1,2}$/.test(v)) { var nn = parseInt(v, 10); p = nn >= 1 && nn <= 42 ? '(L2) Prat ' + nn : nn >= 60 && nn <= 64 ? '(L1) Prat ' + nn : null; }
     if (!p) {
       elErr.textContent = 'Prateleira inválida: ' + v;
       elIn.value = ''; beep('err'); return;
     }
+    if (modoEscolha) { setShelf(p); beep('ok'); fecharPainel(); toast('📍 Prateleira fixa: ' + p); return; }
     var pac = pendente;
+    setShelf(p);   // a prateleira escolhida fica fixa para os proximos pacotes
     beep('ok');
     fecharPainel();
     enviar(pac, p, 1);
@@ -215,7 +243,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     // Painel aberto: este script assume o teclado (o foco do ML pode "roubar" as teclas)
-    if (pendente) {
+    if (pendente || modoEscolha) {
       if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); confirmarPrateleira(); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fecharPainel(); }
       else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); elIn.value = elIn.value.slice(0, -1); }
@@ -246,11 +274,11 @@
     var agora = Date.now();
     if (cod === ultimoCod && agora - ultimoCodTs < 5000) return;   // camera repete a mesma leitura
     var ehPac = RE_PACOTE.test(cod), pr = canonica(cod);
-    if (!ehPac && !(pendente && pr)) return;
+    if (!ehPac && !((pendente || modoEscolha) && pr)) return;
     if (ehPac && (pendente === cod || (_feitos[cod] && agora - _feitos[cod] < 180000))) return;
     ultimoCod = cod; ultimoCodTs = agora;
     if (diag) toast('🔎 ' + fonte + ': ' + cod, 'env');
-    if (pendente && pr) { elIn.value = cod; confirmarPrateleira(); return; }
+    if ((pendente || modoEscolha) && pr) { elIn.value = cod; confirmarPrateleira(); return; }
     if (ehPac) abrirPainel(cod);
   }
   window.addEventListener('bpd-rede', function (e) {
