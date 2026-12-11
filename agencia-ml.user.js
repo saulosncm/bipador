@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.8.0
+// @version      2.8.1
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -547,7 +547,7 @@
     });
   }
   // marca o pacote como retirado na planilha (coluna A "*Retirado" + coluna E data/hora). Um toque por pacote.
-  function urlAcao(acao, cod) { return urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + acao + '=' + encodeURIComponent(cod); }
+  function urlAcao(acao, cod) { return urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + acao + '=' + encodeURIComponent(cod) + '&op=' + encodeURIComponent(operador); }
   function retirar(cod, prat, bt) {
     bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
     getJson(urlAcao('retirar', cod), function (err, j) {
