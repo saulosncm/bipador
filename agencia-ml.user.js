@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.7.0
+// @version      2.8.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -502,16 +502,23 @@
   // ---------- RETIRADA: mostra a prateleira do pacote (consulta so de leitura) ----------
   var _ultCons = '', _ultConsTs = 0, _consSeq = 0;
   var card = document.createElement('div');
-  card.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);width:min(340px,92vw);z-index:2147483647;border-radius:16px;padding:16px 14px;text-align:center;font-family:system-ui,Arial,sans-serif;box-shadow:0 10px 36px rgba(0,0,0,.5);display:none;color:#fff';
+  card.style.cssText = 'position:fixed;left:50%;top:100px;transform:translateX(-50%);width:min(340px,92vw);z-index:2147483647;border-radius:16px;padding:16px 14px;text-align:center;font-family:system-ui,Arial,sans-serif;box-shadow:0 10px 36px rgba(0,0,0,.5);display:none;color:#fff';
   document.body.appendChild(card);
   card.addEventListener('click', function () { card.style.display = 'none'; });
-  function mostrarCard(cor, pequeno, grande, rodape) {
+  function mostrarCard(cor, pequeno, grande, rodape, botoes) {
     card.style.background = cor; card.style.display = 'block';
     card.innerHTML = '';
     var a = document.createElement('div'); a.style.cssText = 'font-size:13px;opacity:.9'; a.textContent = pequeno;
     var g = document.createElement('div'); g.style.cssText = 'font-size:34px;font-weight:800;margin:6px 0;line-height:1.1'; g.textContent = grande;
     var r = document.createElement('div'); r.style.cssText = 'font-size:12px;opacity:.85'; r.textContent = rodape || 'toque para fechar';
-    card.appendChild(a); card.appendChild(g); card.appendChild(r);
+    card.appendChild(a); card.appendChild(g);
+    (botoes || []).forEach(function (b) {
+      var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = b.txt;
+      bt.style.cssText = 'display:block;width:100%;margin:10px 0 4px;padding:14px 10px;border:0;border-radius:12px;font-size:18px;font-weight:800;font-family:inherit;background:' + (b.bg || '#fff') + ';color:' + (b.cor || '#212529');
+      bt.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); if (bt.__busy) return; b.fn(bt); });
+      card.appendChild(bt);
+    });
+    card.appendChild(r);
   }
   function getJson(url, cb) {
     if (typeof GM_xmlhttpRequest === 'function') {
@@ -532,8 +539,36 @@
       card.onclick = null;
       if (j.consulta !== true) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'Atualize o script de consulta', 'o script da planilha ainda nao tem a busca por pacote'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha · toque para fechar'); return; }
-      if (!j.prateleira) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod, 'SEM PRATELEIRA', 'esta na planilha, mas sem prateleira cadastrada'); return; }
-      beep('ok'); mostrarCard('#2b8a3e', '📍 Pacote ' + cod + ' está em', j.prateleira, 'toque para fechar');
+      var prat = j.prateleira || 'SEM PRATELEIRA';
+      if (j.status === '*Retirado') { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : '') + ' · pacote ' + cod, prat, 'toque para fechar'); return; }
+      if (j.status) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha: ' + j.status + ' · toque para fechar'); return; }
+      if (!j.prateleira) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod, 'SEM PRATELEIRA', 'esta na planilha, mas sem prateleira cadastrada', [{ txt: '✅ RETIRAR', bg: '#fff', cor: '#e8590c', fn: function (bt) { retirar(cod, prat, bt); } }]); return; }
+      beep('ok'); mostrarCard('#2b8a3e', '📍 Pacote ' + cod + ' está em', prat, 'toque fora do botão para fechar', [{ txt: '✅ RETIRAR (marcar retirado)', bg: '#fff', cor: '#2b8a3e', fn: function (bt) { retirar(cod, prat, bt); } }]);
+    });
+  }
+  // marca o pacote como retirado na planilha (coluna A "*Retirado" + coluna E data/hora). Um toque por pacote.
+  function urlAcao(acao, cod) { return urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + acao + '=' + encodeURIComponent(cod); }
+  function retirar(cod, prat, bt) {
+    bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
+    getJson(urlAcao('retirar', cod), function (err, j) {
+      bt.__busy = false;
+      if (err || !j || !j.ok || j.retirada !== true) {
+        beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO GRAVOU', (err || (j && j.erro) || 'atualize o script de consulta') + ' · toque no botão para tentar de novo',
+          [{ txt: '↻ Tentar de novo', fn: function (b2) { retirar(cod, prat, b2); } }]); return;
+      }
+      if (j.jaRetirado) { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : ''), prat, 'toque para fechar'); return; }
+      if (j.bloqueado) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha · não alterado'); return; }
+      if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha'); return; }
+      beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod,
+        [{ txt: '↩ Desfazer (foi engano)', bg: 'rgba(255,255,255,.2)', cor: '#fff', fn: function (b2) { desfazer(cod, prat, b2); } }]);
+    });
+  }
+  function desfazer(cod, prat, bt) {
+    bt.__busy = true; bt.textContent = 'Desfazendo…';
+    getJson(urlAcao('desfazer', cod), function (err, j) {
+      bt.__busy = false;
+      if (err || !j || !j.ok) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO DESFEZ', (err || (j && j.erro) || 'erro')); return; }
+      beep('warn'); mostrarCard('#495057', 'Pacote ' + cod, j.desfeito ? 'Retirada desfeita' : 'Nada a desfazer', 'planilha voltou ao normal · toque para fechar');
     });
   }
   function trocarFuncao() {
