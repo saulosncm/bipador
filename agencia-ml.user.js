@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.1.0
+// @version      2.2.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -298,6 +298,14 @@
     var agora = Date.now();
     if (e.key === 'Enter') {
       var cod = buf; buf = '';
+      // leitor externo: bipou o QR de uma prateleira (nome valido) fora do painel -> vira a prateleira fixa
+      var pr0 = canonica(cod);
+      if (pr0 && cod.length >= 5) {
+        e.preventDefault(); e.stopImmediatePropagation();      // o ML nao recebe esse Enter
+        try { var el = e.target; if (el && 'value' in el) { var nv = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value'); nv && nv.set && nv.set.call(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })); } } catch (x) {}
+        setShelf(pr0); beep('ok'); toast('📍 Prateleira fixa: ' + pr0);
+        return;
+      }
       if (RE_PACOTE.test(cod)) setTimeout(function () { onCodigo(cod, 'teclado'); }, ATRASO_PAINEL_MS);
       return;
     }
