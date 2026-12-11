@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.0.0
+// @version      1.1.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -59,6 +59,7 @@
   var ativo = getV('ativo', true);
   var operador = getV('operador', '') || 'ML Places';   // sem pedir nome; troque pelo menu se quiser
   var urlScript = getV('url', URL_PADRAO);
+  var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
   var FILA = (function () { var f = getV('fila', []); return Array.isArray(f) ? f : []; })();   // envios ainda nao confirmados (guardados no aparelho)
 
   // ---------- som ----------
@@ -108,21 +109,30 @@
   var elT = painel.querySelector('.t');
   var chip = document.createElement('div');
   chip.style.cssText = 'position:fixed;top:52px;right:8px;z-index:2147483646;background:#2d3277;color:#fff;border-radius:18px;padding:7px 12px;font:700 13px system-ui,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center';
-  var chipTxt = document.createElement('span'), chipX = document.createElement('span'), chipF = document.createElement('span');
+  var chipTxt = document.createElement('span'), chipX = document.createElement('span'), chipF = document.createElement('span'), chipM = document.createElement('span');
+  chipM.style.cssText = 'background:rgba(255,255,255,.22);border-radius:10px;padding:2px 8px';
   chipF.style.cssText = 'background:#e8590c;border-radius:10px;padding:2px 8px;display:none';
   chipX.textContent = '✕'; chipX.style.cssText = 'padding:0 4px;opacity:.8';
-  chip.appendChild(chipTxt); chip.appendChild(chipF); chip.appendChild(chipX); document.body.appendChild(chip);
+  chip.appendChild(chipM); chip.appendChild(chipTxt); chip.appendChild(chipF); chip.appendChild(chipX); document.body.appendChild(chip);
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
   function desenharChip() {
-    chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
-    chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277';
+    chipM.textContent = modo === 'fixa' ? '🔁 Fixa' : '🔁 Alternado';
+    if (modo === 'alternado') { chipTxt.textContent = 'pacote → prateleira'; chipX.style.display = 'none'; chip.style.background = '#1864ab'; }
+    else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
+    chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277'; }
     var nf = FILA.length, falhou = FILA.some(function (i) { return i.falhou; });
     chipF.style.display = nf ? 'inline' : 'none';
     chipF.textContent = (falhou ? '❌ ' : '⏳ ') + nf + ' na fila ↻';
     chipF.style.background = falhou ? '#c92a2a' : '#e8590c';
   }
   chipF.addEventListener('click', function () { reenviarFila(true); });
-  chipTxt.addEventListener('click', function () { if (modoEscolha && painel.style.display === 'block') fecharPainel(); else abrirEscolha(); });
+  function trocarModo() {
+    modo = modo === 'fixa' ? 'alternado' : 'fixa'; setV('modo', modo);
+    if (modoEscolha || pendente) fecharPainel();
+    desenharChip(); toast(modo === 'fixa' ? 'Modo FIXA: escolha a prateleira e bipe os pacotes' : 'Modo ALTERNADO: bipe pacote, depois prateleira');
+  }
+  chipM.addEventListener('click', trocarModo);
+  chipTxt.addEventListener('click', function () { if (modo === 'alternado') return; if (modoEscolha && painel.style.display === 'block') fecharPainel(); else abrirEscolha(); });
   chipX.addEventListener('click', function () { setShelf(''); if (modoEscolha) fecharPainel(); toast('Prateleira fixa removida'); });
   desenharChip();
   var elIn = painel.querySelector('#bpd-in');
@@ -152,7 +162,7 @@
   var focoAnterior = null;
 
   function abrirPainel(pacote) {
-    if (shelfAtual && pacote) {   // prateleira fixa: envia direto, sem painel
+    if (modo === 'fixa' && shelfAtual && pacote) {   // prateleira fixa: envia direto, sem painel
       _feitos[pacote] = { ts: Date.now(), p: shelfAtual }; beep('ok'); enviar(pacote, shelfAtual, 1); return;
     }
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
@@ -269,7 +279,7 @@
     }
     if (modoEscolha) { setShelf(p); beep('ok'); fecharPainel(); toast('📍 Prateleira fixa: ' + p); return; }
     var pac = pendente;
-    setShelf(p);   // a prateleira escolhida fica fixa para os proximos pacotes
+    if (modo === 'fixa') setShelf(p);   // no modo fixa, a prateleira escolhida vale para os proximos pacotes
     _feitos[pac] = { ts: Date.now(), p: p };
     beep('ok');
     fecharPainel();
@@ -301,7 +311,8 @@
       // PC: leitor bipou o QR de uma prateleira (nome valido) fora do painel -> vira a prateleira fixa
       var pr0 = canonica(cod);
       if (pr0 && cod.length >= 5) {
-        e.preventDefault(); e.stopImmediatePropagation();      // o ML nao recebe esse Enter
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (modo === 'alternado') { try { var el2 = e.target; if (el2 && 'value' in el2) { var nv2 = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el2), 'value'); nv2 && nv2.set && nv2.set.call(el2, ''); el2.dispatchEvent(new Event('input', { bubbles: true })); } } catch (x2) {} beep('err'); toast('Bipe o pacote primeiro', 'mov'); return; }      // o ML nao recebe esse Enter
         try { var el = e.target; if (el && 'value' in el) { var nv = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value'); nv && nv.set && nv.set.call(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })); } } catch (x) {}
         setShelf(pr0); beep('ok'); toast('📍 Prateleira fixa: ' + pr0);
         return;
@@ -328,7 +339,7 @@
     var ehPac = RE_PACOTE.test(cod), pr = canonica(cod);
     if (!ehPac && !((pendente || modoEscolha) && pr)) return;
     // mesmo pacote de novo: so reenvia se a prateleira fixa mudou (assim o pacote troca de prateleira)
-    if (ehPac && (pendente === cod || (_feitos[cod] && agora - _feitos[cod].ts < 180000 && _feitos[cod].p === shelfAtual))) return;
+    if (ehPac && (pendente === cod || (_feitos[cod] && (modo === 'alternado' ? agora - _feitos[cod].ts < 20000 : agora - _feitos[cod].ts < 180000 && _feitos[cod].p === shelfAtual)))) return;
     ultimoCod = chave; ultimoCodTs = agora;
     if (diag) toast('🔎 ' + fonte + ': ' + cod, 'env');
     if ((pendente || modoEscolha) && pr) { elIn.value = cod; confirmarPrateleira(); return; }
@@ -426,8 +437,27 @@
   setTimeout(function () { checarContador(); if (_ultN === null) _ultN = 0; }, 1500);
   setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
+  // Tela "Voce esta recebendo pacotes de PICK UP -> Continuar": aparece na 1a bipagem. Toca em Continuar sozinho
+  // (so quando o servico e PICK UP; se for outro servico, nao toca e avisa).
+  var autoContinuar = getV('autoContinuar', true), _contClicado = false;
+  function verTelaContinuar() {
+    if (!autoContinuar) return;
+    var t = document.body.innerText || '';
+    if (!/Voc[eê] est[aá] recebendo pacotes de/i.test(t)) { _contClicado = false; return; }
+    if (_contClicado) return;
+    if (!/PICK\s*UP/i.test(t)) { _contClicado = true; toast('Servico diferente de PICK UP: toque em Continuar', 'mov'); beep('warn'); return; }
+    var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
+    for (var i = 0; i < bts.length; i++) if (/^\s*Continuar\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
+    if (!bt) return;
+    _contClicado = true;
+    setTimeout(function () { try { bt.click(); } catch (e) {} }, 350);
+  }
+  setInterval(verTelaContinuar, 300);
+
   // ---------- menu do Tampermonkey ----------
   if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Modo: Fixa / Alternado', function () { trocarModo(); });
+    GM_registerMenuCommand('Ligar/Desligar pular tela Continuar (PICK UP)', function () { autoContinuar = !autoContinuar; setV('autoContinuar', autoContinuar); toast('Pular tela Continuar: ' + (autoContinuar ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('Trocar operador', function () {
       var n = window.prompt('Operador (' + OPERADORES.join(', ') + '):', operador);
       if (n && n.trim()) { operador = n.trim(); setV('operador', operador); }
