@@ -58,17 +58,14 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia de referência em `apps-script/consulta-pacotes.gs`. Implantação atual: versão 5 (+ correção do formato de data). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 7** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
-- **Script de datas (usado pelo atalho ##qq e pelo botão 📅):** não alterado; o botão envia o mesmo formato que o atalho.
-- **Script da lista de códigos (usado pelo atalho ##q e pelo botão 📥):** não alterado; o botão envia o mesmo formato (`{codigos:[...]}`).
+  - v6/v7: `doPost` → verificação de pacote sem prateleira (nunca apaga linhas; simulação; trava de lista incompleta)
+- **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
 
 ## Como voltar a uma versão antiga
 Abra o link fixo da versão no navegador do aparelho; o Tampermonkey pergunta se quer instalar/atualizar. Desligue a atualização automática do script para ele não voltar sozinho.
 
-
-## Script do Google (consulta/retirada)
-Versão implantada **7** (12/12/2026): novo `doPost` → `_verificar` (nunca apaga linhas; simulação; trava de lista incompleta). Cópia exata em `apps-script/consulta-pacotes.gs`.
