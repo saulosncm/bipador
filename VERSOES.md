@@ -36,7 +36,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.14 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q: envia os códigos e a planilha adiciona os que faltam) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml.user.js) |
 | 2.15 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (lê lista + datas; mostra resumo e só grava ao confirmar; nunca apaga linhas). Removidos 📅 e 📥 antigos | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml.user.js) |
 | 2.16 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H ("· QR cliente LONA.946191"), quando foi lido | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml.user.js) |
-| 2.17 | `d749377` | Botão de verificação sobe (não cobre o botão do QR) e só aparece em reports/stock/v2; tocar em Retirada/Armazenar abre a tela de bipagem (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml.user.js) |
+| 2.17 | `d749377` | Botão de verificação sobe (não cobre o botão do QR) e só aparece em reports/stock/v2; tocar em Retirada/Armazenar abre a tela de bipagem | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml.user.js) |
+| 2.18 | `2de2459` | Verificação: pacote sem prateleira que saiu da lista do ML é REMOVIDO da planilha (não vai mais para Pré Triagem) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2de2459/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -57,17 +58,19 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.12 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml-pc.user.js) |
 | 1.13 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (igual ao celular) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml-pc.user.js) |
 | 1.14 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml-pc.user.js) |
-| 1.15 | `d749377` | Igual ao celular 2.17 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml-pc.user.js) |
+| 1.15 | `d749377` | Igual ao celular 2.17 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml-pc.user.js) |
+| 1.16 | `2de2459` | Igual ao celular 2.18 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2de2459/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 8** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 9** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
   - v8: `?retirar` aceita `&cliente=ABCD.123456` e acrescenta " · QR cliente …" à linha de retirada em H (opcional)
-  - v6/v7: `doPost` → verificação de pacote sem prateleira (nunca apaga linhas; simulação; trava de lista incompleta)
+  - v9: na verificação, a linha SEM prateleira e SEM status que saiu da lista do ML é removida da planilha (antes ia para Pré Triagem). Linhas com prateleira ou status nunca são tocadas
+  - v6/v7: `doPost` → verificação de pacote sem prateleira (simulação; trava de lista incompleta)
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
 
