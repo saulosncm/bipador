@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.26.0
+// @version      2.27.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -592,7 +592,7 @@
   // Tela "Voce esta recebendo pacotes de PICK UP -> Continuar": aparece na 1a bipagem. Toca em Continuar sozinho
   // (so quando o servico e PICK UP; se for outro servico, nao toca e avisa).
   // LOOP do ML: as telas "PICK UP / Continuar" e "Voce ja escaneou este pacote" ficam se alternando sem parar. Quando isso acontece
-  // (3 telas laranja ou 4 telas PICK UP em 30 s) o script para de tocar nelas e clica em VOLTAR (seta do cabecalho do ML; senao, voltar do navegador).
+  // (PICK UP e laranja ALTERNANDO: 3 telas seguidas em ate 6 s) o script para de tocar nelas e clica em VOLTAR (seta do cabecalho do ML; senao, voltar do navegador).
   var _loopEv = [], _loopPausa = 0;
   function achaVoltar() {
     var els = document.querySelectorAll('button,a,[role=button]'), melhor = null;
@@ -605,9 +605,9 @@
     return melhor;
   }
   function contarLoop(tipo) {   // true = loop detectado e Voltar clicado (quem chamou nao deve tocar na tela)
-    var agora = Date.now(); _loopEv = _loopEv.filter(function (x) { return agora - x.t < 30000; }); _loopEv.push({ t: agora, k: tipo });
-    var no = _loopEv.filter(function (x) { return x.k === 'ent'; }).length, nc = _loopEv.filter(function (x) { return x.k === 'cont'; }).length;
-    if (no < 3 && nc < 4) return false;
+    var agora = Date.now(); _loopEv = _loopEv.filter(function (x) { return agora - x.t < 6000; }); _loopEv.push({ t: agora, k: tipo });
+    var n = _loopEv.length;
+    if (n < 3 || _loopEv[n - 1].k === _loopEv[n - 2].k || _loopEv[n - 2].k === _loopEv[n - 3].k) return false;   // precisa alternar: PICK UP, laranja, PICK UP (ou o inverso)
     _loopEv = []; _loopPausa = agora + 6000;
     var b = achaVoltar();
     try { if (b) b.click(); else history.back(); } catch (e) {}
