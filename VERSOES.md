@@ -1,0 +1,61 @@
+# Histórico de versões — Agência Mercado Livre (Tampermonkey)
+
+Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exatamente aquela versão, mesmo que o arquivo principal mude depois.
+Também existem tags no GitHub: `celular-vX.Y` e `pc-vX.Y` (ex.: `celular-v1.8`, `pc-v1.9`).
+
+> O app manual (`index.html`, https://saulosncm.github.io/bipador/) **não foi alterado** em nenhuma dessas versões. Último commit dele: `2ba204d`.
+> Versão estável do celular em uso diário: **1.8** (`aff4d88`).
+
+## Celular (`agencia-ml.user.js`, Firefox + Tampermonkey)
+| Versão | Commit | O que mudou | Link fixo |
+|---|---|---|---|
+| 1.0 | `9aff5bc` | Primeira versão: abre campo ao bipar para registrar a prateleira | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9aff5bc/agencia-ml.user.js) |
+| 1.1 | `38e82f3` | Leitura por câmera (celular), seletor de prateleira, modo diagnóstico | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/38e82f3/agencia-ml.user.js) |
+| 1.2 | `428a0f9` | Diagnóstico de rede para descobrir como o ML entrega o código lido pela câmera | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/428a0f9/agencia-ml.user.js) |
+| 1.3 | `c10a06f` | Detecta pacote pelo contador 'N pacotes recebidos' | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c10a06f/agencia-ml.user.js) |
+| 1.4 | `980c7db` | Detecta pacote pelas chamadas de rede (Datadog), lista 'pacotes escaneados'; diagnóstico ligado | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/980c7db/agencia-ml.user.js) |
+| 1.5 | `d2f2b56` | Botões de operador no painel (sem prompt); evita reabrir painel | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d2f2b56/agencia-ml.user.js) |
+| 1.6 | `5dba748` | Não pede operador (padrão 'ML Places') | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5dba748/agencia-ml.user.js) |
+| 1.7 | `f671b8d` | Digitar o número da prateleira + botão OK | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f671b8d/agencia-ml.user.js) |
+| 1.8 | `aff4d88` | Prateleira fixa: escolhe uma vez e os pacotes vão para ela (VERSÃO ESTÁVEL em uso no celular principal) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/aff4d88/agencia-ml.user.js) |
+| 1.9 | `42715d0` | Pacote repetido com outra prateleira fixa troca de prateleira | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/42715d0/agencia-ml.user.js) |
+| 2.0 | `5a2bfd4` | Fila guardada no aparelho com reenvio automático e contador na tela | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5a2bfd4/agencia-ml.user.js) |
+| 2.1 | `98e6837` | Botão Fechar no painel, faixa abre/fecha o painel, select fecha ao escolher | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/98e6837/agencia-ml.user.js) |
+| 2.2 | `8e6c35d` | Bipar QR da prateleira com leitor externo fixa a prateleira | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/8e6c35d/agencia-ml.user.js) |
+| 2.3 | `702b641` | Modo Fixa/Alternado; pula a tela 'Continuar' do PICK UP | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/702b641/agencia-ml.user.js) |
+| 2.4 | `1173daf` | Pula a tela 'Você já escaneou este pacote' (Entendi) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1173daf/agencia-ml.user.js) |
+| 2.5 | `38726aa` | Função Retirada (mostra a prateleira) — apontava para o script 'pendentes' (não usar) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/38726aa/agencia-ml.user.js) |
+| 2.6 | `d6e04a9` | Retirada usa o script de consulta novo e independente | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d6e04a9/agencia-ml.user.js) |
+| 2.7 | `040bb23` | Retirada lê o número na tela 'Identifique o pacote' | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/040bb23/agencia-ml.user.js) |
+| 2.8 | `1a57f6b` | Botão RETIRAR (marca *Retirado + data); cartão mais acima | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1a57f6b/agencia-ml.user.js) |
+| 2.8.1 | `a01c85d` | Retirar envia o operador para a coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a01c85d/agencia-ml.user.js) |
+| 2.9 | `672122d` | RETIRAR só no fim da entrega; ignora código curto; sem avisos de diagnóstico na Retirada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/672122d/agencia-ml.user.js) |
+| 2.10 | `740bdbb` | Lista dos últimos pacotes (📋); remove digitar prateleira manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/740bdbb/agencia-ml.user.js) |
+| 2.11 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml.user.js) |
+
+## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
+| Versão | Commit | O que mudou | Link fixo |
+|---|---|---|---|
+| 1.0 | `51ca605` | Primeira versão do PC (Chrome + leitor), prateleira fixa por leitura do QR | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/51ca605/agencia-ml-pc.user.js) |
+| 1.1 | `702b641` | Modo Fixa/Alternado; pula tela 'Continuar' | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/702b641/agencia-ml-pc.user.js) |
+| 1.2 | `1173daf` | Pula tela 'Entendi' | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1173daf/agencia-ml-pc.user.js) |
+| 1.3 | `38726aa` | Função Retirada — apontava para o script 'pendentes' (não usar) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/38726aa/agencia-ml-pc.user.js) |
+| 1.4 | `d6e04a9` | Retirada usa o script de consulta novo | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d6e04a9/agencia-ml-pc.user.js) |
+| 1.5 | `040bb23` | Retirada lê a tela 'Identifique o pacote' | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/040bb23/agencia-ml-pc.user.js) |
+| 1.6 | `1a57f6b` | Botão RETIRAR; cartão mais acima | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1a57f6b/agencia-ml-pc.user.js) |
+| 1.6.1 | `a01c85d` | Retirar envia o operador para a coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a01c85d/agencia-ml-pc.user.js) |
+| 1.7 | `672122d` | RETIRAR só no fim da entrega; ignora código curto | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/672122d/agencia-ml-pc.user.js) |
+| 1.8 | `740bdbb` | Lista dos últimos pacotes (📋); remove digitar prateleira manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/740bdbb/agencia-ml-pc.user.js) |
+| 1.9 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml-pc.user.js) |
+
+## Scripts do Google (Apps Script)
+- **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
+- **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
+- **Consulta e retirada (novo, independente):** cópia de referência em `apps-script/consulta-pacotes.gs`. Implantação atual: versão 5 (+ correção do formato de data). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+  - v1: consulta por pacote (somente leitura)
+  - v2: `?retirar` (colunas A e E) e `?desfazer`
+  - v4/v5: grava também a coluna H (Movimentações) e o operador
+- **Tasker (planilha, não mexer):** não alterado.
+
+## Como voltar a uma versão antiga
+Abra o link fixo da versão no navegador do aparelho; o Tampermonkey pergunta se quer instalar/atualizar. Desligue a atualização automática do script para ele não voltar sozinho.
