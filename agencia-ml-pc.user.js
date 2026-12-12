@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.18.0
+// @version      1.19.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -649,8 +649,11 @@
   function clienteDe(cod) {   // codigo do QR do cliente ligado a este pacote (so se tiver certeza)
     var agora = Date.now(), i, r;
     for (i = RETS.length - 1; i >= 0; i--) { r = RETS[i]; if (r.pk === cod && r.st !== 'recusada' && r.st !== 'dispensada' && agora - r.t < 60 * 60 * 1000) return r.q; }
-    var sem = RETS.filter(function (x) { return !x.pk && (x.st === 'aberta' || x.st === 'ok') && agora - x.t < 10 * 60 * 1000; });
-    return sem.length === 1 ? sem[0].q : '';
+    var sem = RETS.filter(function (x) { return !x.pk && (x.st === 'aberta' || x.st === 'ok') && agora - x.t < 30 * 60 * 1000; });
+    if (sem.length === 1) return sem[0].q;
+    // ultimo recurso: o QR lido mais recente (ate 30 min), se ainda nao foi ligado a OUTRO pacote
+    var u = RETS[RETS.length - 1];
+    return (u && u.st !== 'recusada' && (!u.pk || u.pk === cod) && agora - u.t < 30 * 60 * 1000) ? u.q : '';
   }
   function retirar(cod, prat, bt) {
     bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
@@ -664,7 +667,7 @@
       if (j.jaRetirado) { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : ''), prat, 'toque para fechar'); return; }
       if (j.bloqueado) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha · não alterado'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha'); return; }
-      addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod,
+      addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod + (cli ? ' · QR ' + cli : ' · sem QR do cliente'),
         [{ txt: '↩ Desfazer (foi engano)', bg: 'rgba(255,255,255,.2)', cor: '#fff', fn: function (b2) { desfazer(cod, prat, b2); } }]);
     });
   }
@@ -684,7 +687,8 @@
     _btnCod = _ultInfo.cod;
     var cod = _ultInfo.cod, prat = _ultInfo.prat;
     beep('ok');
-    mostrarCard('#2b8a3e', 'Entrega concluída · pacote ' + cod, prat, 'toque fora do botão para fechar',
+    var cliQ = ''; try { cliQ = clienteDe(cod) || ''; } catch (e) {}
+    mostrarCard('#2b8a3e', 'Entrega concluída · pacote ' + cod, prat, cliQ ? 'QR do cliente a gravar: ' + cliQ : '⚠ QR do cliente NÃO encontrado (a retirada grava sem ele)',
       [{ txt: '✅ RETIRAR (marcar retirado)', bg: '#fff', cor: '#2b8a3e', fn: function (bt) { retirar(cod, prat, bt); } }]);
   }
   document.addEventListener('click', function (e) {
