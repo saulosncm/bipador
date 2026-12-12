@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.26.0
+// @version      1.27.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -612,11 +612,11 @@
     beep('warn'); toast('↩ ML travou (tela repetindo): cliquei em Voltar', 'mov');
     return true;
   }
-  // TELAS DE ALERTA DO ML (o script NAO toca mais em Continuar nem em Entendi: a confirmacao e sempre manual).
-  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo ate a tela sair.
-  //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) ate a tela sair.
-  // O alarme para sozinho quando voce confirma no botao do ML e a tela some. Se as 2 telas ficarem alternando (loop), clica em Voltar.
-  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null;
+  // TELAS DE ALERTA DO ML.
+  //  - "Voce esta recebendo pacotes de ... PICK UP": NAO tem clique automatico. Tela piscando em vermelho + som ALTO e fixo ate voce confirmar e a tela sair.
+  //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) e, depois de ~1,5 s, o script clica em Entendi sozinho; o aviso dura ate a tela sair.
+  // Se as 2 telas ficarem alternando (loop), clica em Voltar.
+  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false;
   function tomAlarme(forte) {
     try {
       _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -651,10 +651,15 @@
     var t = document.body ? (document.body.innerText || '') : '';
     var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
     if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
-      _alertaEstado = est; pararAlarme();
+      _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false;
       if (est && contarLoop(est === 'pick' ? 'cont' : 'ent')) return;   // loop: ja clicou em Voltar
     }
     if (est && !_alertaTimer && Date.now() >= _loopPausa) iniciarAlarme(est);
+    if (est === 'dup' && !_dupClicado && Date.now() >= _loopPausa && Date.now() - _dupDesde >= 1500) {   // tela laranja: clica em Entendi sozinho (o aviso ja tocou)
+      var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
+      for (var i = 0; i < bts.length; i++) if (/^\s*(Entendi|Continuar)\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
+      if (bt) { _dupClicado = true; try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }
+    }
   }
   setInterval(verTelasAlerta, 300);
 
