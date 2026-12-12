@@ -31,7 +31,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.9 | `672122d` | RETIRAR só no fim da entrega; ignora código curto; sem avisos de diagnóstico na Retirada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/672122d/agencia-ml.user.js) |
 | 2.10 | `740bdbb` | Lista dos últimos pacotes (📋); remove digitar prateleira manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/740bdbb/agencia-ml.user.js) |
 | 2.11 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada  | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml.user.js) |
-| 2.12 | `1dedd07` | Retirada: guarda o código do QR do cliente (ex.: LONA.946191) e lista as retiradas não finalizadas no 📋 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml.user.js) |
+| 2.12 | `1dedd07` | Retirada: guarda o código do QR do cliente (ex.: LONA.946191) e lista as retiradas não finalizadas no 📋 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml.user.js) |
+| 2.13 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -47,7 +48,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.7 | `672122d` | RETIRAR só no fim da entrega; ignora código curto | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/672122d/agencia-ml-pc.user.js) |
 | 1.8 | `740bdbb` | Lista dos últimos pacotes (📋); remove digitar prateleira manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/740bdbb/agencia-ml-pc.user.js) |
 | 1.9 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada  | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml-pc.user.js) |
-| 1.10 | `1dedd07` | Retirada: guarda o código do QR do cliente e lista as retiradas não finalizadas no 📋 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml-pc.user.js) |
+| 1.10 | `1dedd07` | Retirada: guarda o código do QR do cliente e lista as retiradas não finalizadas no 📋 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml-pc.user.js) |
+| 1.11 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
@@ -56,6 +58,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
+- **Script de datas (usado pelo atalho ##qq e pelo botão 📅):** não alterado; o botão envia o mesmo formato que o atalho.
 - **Tasker (planilha, não mexer):** não alterado.
 
 ## Como voltar a uma versão antiga
