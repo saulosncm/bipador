@@ -35,7 +35,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.13 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml.user.js) |
 | 2.14 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q: envia os códigos e a planilha adiciona os que faltam) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml.user.js) |
 | 2.15 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (lê lista + datas; mostra resumo e só grava ao confirmar; nunca apaga linhas). Removidos 📅 e 📥 antigos | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml.user.js) |
-| 2.16 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H ("· QR cliente LONA.946191"), quando foi lido (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml.user.js) |
+| 2.16 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H ("· QR cliente LONA.946191"), quando foi lido | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml.user.js) |
+| 2.17 | `d749377` | Botão de verificação sobe (não cobre o botão do QR) e só aparece em reports/stock/v2; tocar em Retirada/Armazenar abre a tela de bipagem (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -55,7 +56,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.11 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml-pc.user.js) |
 | 1.12 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml-pc.user.js) |
 | 1.13 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (igual ao celular) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml-pc.user.js) |
-| 1.14 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml-pc.user.js) |
+| 1.14 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml-pc.user.js) |
+| 1.15 | `d749377` | Igual ao celular 2.17 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
