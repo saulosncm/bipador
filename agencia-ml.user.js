@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.22.0
+// @version      2.23.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -74,7 +74,10 @@
   var RAWS = (function () { var r = getV('raws', []); return Array.isArray(r) ? r : []; })();   // ultimas leituras da camera que NAO casaram (diagnostico)
   var REQS = [];   // ultimas chamadas de rede do ML na Retirada (so na memoria, diagnostico)
   var _qAtual = '', _qAtualTs = 0;
-  function abertas() { return RETS.filter(function (r) { return r.st === 'aberta'; }); }
+  function syncRets() {   // varias abas abertas: cada uma tem sua copia em memoria; relê do aparelho antes de usar/gravar
+    try { var r = getV('rets', null); if (Array.isArray(r)) RETS = r; } catch (e) {}
+  }
+  function abertas() { syncRets(); return RETS.filter(function (r) { return r.st === 'aberta'; }); }
   function desenharBadge() {
     if (typeof chipL === 'undefined' || !chipL || !chipL.style) return;
     var n = abertas().length;
@@ -89,8 +92,9 @@
     if (funcao !== 'retirada' || !ativo) return false;
     var m = String(txt || '').match(RE_CLIENTE); if (!m) return false;
     var q = m[1], agora = Date.now();
-    _qAtual = q; _qAtualTs = agora;
-    for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].q === q && agora - RETS[i].t < 30 * 60 * 1000) return true;   // mesma leitura repetida
+    _qAtual = q; _qAtualTs = agora; syncRets();
+    // mesma leitura repetida (ainda sem pacote ligado). Se o QR ja foi ligado a um pacote, e outro pacote do mesmo cliente: nova entrada
+    for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].q === q && !RETS[i].pk && RETS[i].st === 'aberta' && agora - RETS[i].t < 30 * 60 * 1000) return true;
     RETS.push({ q: q, t: agora, st: 'aberta', f: fonte }); salvarRets();
     toast('📥 QR do cliente guardado: ' + q, 'mov');
     return true;
@@ -101,12 +105,12 @@
     RAWS.push(txt); if (RAWS.length > 8) RAWS = RAWS.slice(-8); setV('raws', RAWS);
   }
   function vincularRet(pk, pr) {   // liga o pacote (11 digitos) a leitura do QR do cliente mais recente ainda sem pacote
-    var agora = Date.now();
+    var agora = Date.now(); syncRets();
     for (var i = RETS.length - 1; i >= 0; i--) { var r = RETS[i];
       if (r.st === 'aberta' && (r.pk === pk || (!r.pk && agora - r.t < 5 * 60 * 1000))) { r.pk = pk; if (pr) r.pr = pr; salvarRets(); return; } }
   }
   function fecharRet(st) {   // a entrega terminou (ou o comprador recusou): tira da lista de abertas
-    if (funcao !== 'retirada' || !RETS.length) return;
+    if (funcao !== 'retirada') return; syncRets(); if (!RETS.length) return;
     var agora = Date.now(), ab = abertas(), alvo = [];
     if (_qAtual && agora - _qAtualTs < 15 * 60 * 1000) alvo = ab.filter(function (r) { return r.q === _qAtual; });
     if (!alvo.length && typeof _ultInfo !== 'undefined' && _ultInfo) alvo = ab.filter(function (r) { return r.pk === _ultInfo.cod; });
@@ -647,13 +651,16 @@
   // marca o pacote como retirado na planilha (coluna A "*Retirado" + coluna E data/hora). Um toque por pacote.
   function urlAcao(acao, cod) { return urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + acao + '=' + encodeURIComponent(cod) + '&op=' + encodeURIComponent(operador); }
   function clienteDe(cod) {   // codigo do QR do cliente ligado a este pacote (so se tiver certeza)
-    var agora = Date.now(), i, r;
+    var agora = Date.now(), i, r; syncRets();
     for (i = RETS.length - 1; i >= 0; i--) { r = RETS[i]; if (r.pk === cod && r.st !== 'recusada' && r.st !== 'dispensada' && agora - r.t < 60 * 60 * 1000) return r.q; }
     var sem = RETS.filter(function (x) { return !x.pk && (x.st === 'aberta' || x.st === 'ok') && agora - x.t < 30 * 60 * 1000; });
     if (sem.length === 1) return sem[0].q;
     // ultimo recurso: o QR lido mais recente (ate 30 min), se ainda nao foi ligado a OUTRO pacote
     var u = RETS[RETS.length - 1];
-    return (u && u.st !== 'recusada' && (!u.pk || u.pk === cod) && agora - u.t < 30 * 60 * 1000) ? u.q : '';
+    if (u && u.st !== 'recusada' && (!u.pk || u.pk === cod) && agora - u.t < 30 * 60 * 1000) return u.q;
+    if (_qAtual && agora - _qAtualTs < 15 * 60 * 1000) return _qAtual;   // o QR que ESTA aba leu por ultimo
+    // varios pacotes do mesmo cliente (uma aba por pacote): o QR mais recente, mesmo ligado a outro pacote, ate 10 min
+    return (u && u.st !== 'recusada' && u.st !== 'dispensada' && agora - u.t < 10 * 60 * 1000) ? u.q : '';
   }
   function retirar(cod, prat, bt) {
     bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
