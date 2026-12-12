@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.14.0
+// @version      2.15.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -748,40 +748,48 @@
   desenharChip();
 
   // ---------- menu do Tampermonkey ----------
-  // ---------- CAPTURAR DATAS DO ESTOQUE (antigo atalho ##qq do Tasker) ----------
-  // Na tela "Estoque na sua agencia": rola a lista inteira, pega cada pacote (11 digitos) com a data que aparece na linha
-  // e envia para o script de datas (o mesmo do atalho). Roda so quando voce toca no botao 📅. Nao mexe em mais nada.
-  var URL_DATAS_PADRAO = 'https://script.google.com/macros/s/AKfycbx3X_wtPP-H3SHmbvfM1HhTCTvDsG8dzb00VNNqt6yophaNWqFhejO5l6u4B5P3j5G0/exec';
-  var urlDatas = getV('urlDatas', URL_DATAS_PADRAO), _capRodando = false;
-  var btnDatas = document.createElement('div');
-  btnDatas.textContent = '📅 Capturar datas';
-  btnDatas.style.cssText = 'position:fixed;right:10px;bottom:16px;z-index:2147483645;background:#2d3277;color:#fff;font:700 13px system-ui,Arial,sans-serif;padding:9px 13px;border-radius:20px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;opacity:.92';
-  document.body.appendChild(btnDatas);
-  btnDatas.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); capturarDatas(); });
+  // ---------- VERIFICACAO DE PACOTE SEM PRATELEIRA (tela "Estoque na sua agencia") ----------
+  // Le a lista inteira do ML (codigos + data de entrada de cada linha) e manda para o script de consulta/retirada (urlConsulta),
+  // que NUNCA apaga linhas: pacote novo entra na planilha; pacote sem prateleira ganha uma linha em H (historico mantido);
+  // pacote sem prateleira que saiu da lista vai para (L2) Pre Triagem. Por padrao mostra um resumo e so grava quando voce confirma.
+  var confirmarVer = getV('confirmarVer', true) !== false, _verRodando = false;
+  var btnVer = document.createElement('div');
+  btnVer.textContent = '📥 Verificação de pacote sem prateleira';
+  btnVer.style.cssText = 'position:fixed;right:10px;bottom:16px;z-index:2147483645;max-width:250px;text-align:center;background:#1864ab;color:#fff;font:700 13px system-ui,Arial,sans-serif;padding:10px 14px;border-radius:20px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;opacity:.94';
+  document.body.appendChild(btnVer);
+  btnVer.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); verificacaoSemPrateleira(); });
   setInterval(function () {
-    var ve = ativo && !_capRodando && /Estoque na sua ag[eê]ncia/i.test((document.body.innerText || '').slice(0, 600));
-    btnDatas.style.display = ve ? 'block' : 'none';
+    var ve = ativo && !_verRodando && /Estoque na sua ag[eê]ncia/i.test((document.body.innerText || '').slice(0, 600));
+    btnVer.style.display = ve ? 'block' : 'none';
   }, 700);
-  function enviarDatas(lista, cb) {
-    var corpo = JSON.stringify({ pacotes: lista });
+  function minhasUI() { return [toasts, chip, lista, card, btnVer, document.getElementById('bpd-painel'), document.getElementById('bpd-captura')].filter(Boolean); }
+  function textoDaPagina() {   // igual a document.body.innerText, sem os paineis deste script (para nao contar codigos dos nossos avisos)
+    var m = minhasUI(), ant = [];
+    m.forEach(function (e) { ant.push(e.style.display); e.style.display = 'none'; });
+    var t = document.body.innerText || '';
+    m.forEach(function (e, k) { e.style.display = ant[k]; });
+    return t;
+  }
+  function postJson(url, obj, cb) {
+    var corpo = JSON.stringify(obj);
     if (typeof GM_xmlhttpRequest === 'function') {
-      GM_xmlhttpRequest({ method: 'POST', url: urlDatas, data: corpo, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, timeout: 60000,
-        onload: function (r) { cb(r.status >= 400 ? 'Erro ' + r.status : null); },
+      GM_xmlhttpRequest({ method: 'POST', url: url, data: corpo, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, timeout: 90000,
+        onload: function (r) { if (r.status >= 400) { cb('Erro ' + r.status); return; } try { cb(null, JSON.parse(r.responseText)); } catch (e) { cb('Resposta invalida do script'); } },
         onerror: function () { cb('Sem conexao'); }, ontimeout: function () { cb('Tempo esgotado'); } });
     } else {
-      fetch(urlDatas, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo }).then(function () { cb(null); }).catch(function (e) { cb(String(e)); });
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo }).then(function (r) { return r.json(); }).then(function (j) { cb(null, j); }).catch(function (e) { cb(String(e)); });
     }
   }
-  async function capturarDatas() {
-    if (_capRodando) return; _capRodando = true; btnDatas.style.display = 'none';
+  async function lerListaEstoque(atualiza) {
     var esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-    var pacotes = new Map(), meses = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+    var mapa = new Map(), meses = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
     var pad = function (n) { return String(n).padStart(2, '0'); }, agora = new Date();
-    function capturar() {
-      var elementos = document.querySelectorAll('body *');
-      for (var el of elementos) {
+    function ler() {
+      (textoDaPagina().match(/\b\d{11}\b/g) || []).forEach(function (id) { if (!mapa.has(id)) mapa.set(id, ''); });   // todo codigo da tela conta, mesmo sem data
+      var minhas = minhasUI();
+      for (var el of document.querySelectorAll('body *')) {
         var codigo = (el.innerText || '').trim();
-        if (!/^\d{11}$/.test(codigo)) continue;
+        if (!/^\d{11}$/.test(codigo) || minhas.some(function (u) { return u.contains(el); })) continue;
         var pai = el;
         for (var i = 0; i < 8 && pai; i++, pai = pai.parentElement) {
           var texto = pai.innerText || '';
@@ -796,7 +804,7 @@
             var data = new Date(ano, mes - 1, Number(m[1]), Number(m[4]), Number(m[5]));
             if (!m[3] && data > agora) { ano--; data = new Date(ano, mes - 1, Number(m[1]), Number(m[4]), Number(m[5])); }
             if (data.getMonth() !== mes - 1 || data.getDate() !== Number(m[1])) break;
-            pacotes.set(codigo, pad(m[1]) + '/' + pad(mes) + '/' + ano + ' às ' + pad(m[4]) + ':' + pad(m[5]));
+            mapa.set(codigo, pad(m[1]) + '/' + pad(mes) + '/' + ano + ' às ' + pad(m[4]) + ':' + pad(m[5]));
             break;
           }
         }
@@ -804,91 +812,66 @@
     }
     var candidatos = [document.scrollingElement, ...document.querySelectorAll('*')].filter(function (e) { return e && e.scrollHeight > e.clientHeight + 200; });
     var area = candidatos.sort(function (a, b) { return (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight); })[0] || document.scrollingElement;
-    var painel = document.createElement('div');
+    area.scrollTop = 0; window.scrollTo(0, 0); await esperar(900);
+    var anterior = -1, semNovos = 0;
+    for (var t = 0; t < 120; t++) {
+      ler(); atualiza(mapa.size);
+      if (mapa.size === anterior) semNovos++; else { semNovos = 0; anterior = mapa.size; }
+      area.scrollTop = area.scrollHeight; window.scrollTo(0, document.body.scrollHeight);
+      area.dispatchEvent(new Event('scroll', { bubbles: true })); await esperar(900);
+      if (semNovos >= 6) break;
+    }
+    ler();
+    return mapa;
+  }
+  async function verificacaoSemPrateleira() {
+    if (_verRodando) return; _verRodando = true; btnVer.style.display = 'none';
+    var painel = document.createElement('div'); painel.id = 'bpd-captura';
     painel.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;z-index:2147483647;background:#111;color:#fff;padding:14px;border-radius:12px;font-family:Arial;font-size:16px;text-align:center;box-shadow:0 4px 14px #0008;white-space:pre-line';
-    painel.textContent = 'Capturando datas dos pacotes...'; document.body.appendChild(painel);
-    var fim = function (cor, txt, ms) { painel.style.background = cor; painel.textContent = txt; _capRodando = false; setTimeout(function () { painel.remove(); }, ms); };
-    try {
-      area.scrollTop = 0; window.scrollTo(0, 0); await esperar(900);
-      var anterior = -1, semNovos = 0;
-      for (var t = 0; t < 120; t++) {
-        capturar(); painel.textContent = 'Capturando datas...\n' + pacotes.size + ' pacotes com data encontrados';
-        if (pacotes.size === anterior) semNovos++; else { semNovos = 0; anterior = pacotes.size; }
-        area.scrollTop = area.scrollHeight; window.scrollTo(0, document.body.scrollHeight);
-        area.dispatchEvent(new Event('scroll', { bubbles: true })); await esperar(900);
-        if (semNovos >= 6) break;
-      }
-      capturar();
-      if (!pacotes.size) { fim('#b3261e', 'Nenhum pacote com data encontrado.', 6000); return; }
-      var lista = [...pacotes].map(function (p) { return { codigo: p[0], data: p[1] }; });
-      painel.textContent = 'Enviando ' + lista.length + ' pacotes...';
-      enviarDatas(lista, function (err) {
-        if (err) fim('#b3261e', 'Erro ao enviar as datas.\n' + err, 7000);
-        else fim('#188038', 'Solicitação enviada!\n' + lista.length + ' pacotes com data.\nConfira a coluna H da planilha.', 7000);
+    painel.textContent = 'Lendo a lista...'; document.body.appendChild(painel);
+    lista.style.display = 'none'; card.style.display = 'none';
+    var fim = function (cor, txt, ms) { painel.style.background = cor; painel.textContent = txt; _verRodando = false; setTimeout(function () { painel.remove(); }, ms); };
+    var mostrar = function (cor, txt, botoes) {
+      painel.style.background = cor; painel.textContent = txt;
+      botoes.forEach(function (b) {
+        var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = b.t;
+        bt.style.cssText = 'display:block;width:100%;margin:10px 0 0;padding:13px 8px;border:0;border-radius:10px;font-size:17px;font-weight:800;font-family:inherit;background:' + (b.bg || '#fff') + ';color:' + (b.cor || '#212529');
+        bt.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); b.f(); }); painel.appendChild(bt);
       });
-    } catch (e) { fim('#b3261e', 'Erro ao capturar as datas.', 7000); }
-  }
-
-  // ---------- ENVIAR LISTA DE CODIGOS (antigo atalho ##q): le a lista inteira e envia so os codigos; o script do Google compara com a planilha e adiciona os que faltam ----------
-  var URL_LISTA_PADRAO = 'https://script.google.com/macros/s/AKfycbzuuXkBFFKQJg7nZbBma7iqk7MbYja0RIvJI_YG2_Y2DJ7xBzvftcgcHydD38hxgMMv/exec';
-  var urlLista = getV('urlLista', URL_LISTA_PADRAO);
-  var btnLista = document.createElement('div');
-  btnLista.textContent = '📥 Enviar lista';
-  btnLista.style.cssText = 'position:fixed;right:10px;bottom:66px;z-index:2147483645;background:#1864ab;color:#fff;font:700 13px system-ui,Arial,sans-serif;padding:9px 13px;border-radius:20px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;opacity:.92';
-  document.body.appendChild(btnLista);
-  btnLista.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); enviarLista(); });
-  setInterval(function () {
-    var ve = ativo && !_capRodando && /Estoque na sua ag[eê]ncia/i.test((document.body.innerText || '').slice(0, 600));
-    btnLista.style.display = ve ? 'block' : 'none';
-  }, 700);
-  function textoDaPagina() {   // igual a document.body.innerText, mas sem os paineis deste script (para nao contar codigos dos nossos avisos)
-    var minhas = [toasts, chip, lista, card, btnDatas, btnLista, document.getElementById('bpd-painel'), document.getElementById('bpd-captura')].filter(Boolean), ant = [];
-    minhas.forEach(function (e) { ant.push(e.style.display); e.style.display = 'none'; });
-    var t = document.body.innerText || '';
-    minhas.forEach(function (e, k) { e.style.display = ant[k]; });
-    return t;
-  }
-  async function enviarLista() {
-    if (_capRodando) return; _capRodando = true; btnLista.style.display = 'none'; btnDatas.style.display = 'none';
-    var esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-    var ids = new Set();
-    var candidatos = [document.scrollingElement, ...document.querySelectorAll('*')].filter(function (e) { return e && e.scrollHeight > e.clientHeight + 200; });
-    var area = candidatos.sort(function (a, b) { return (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight); })[0] || document.scrollingElement;
-    var painel = document.createElement('div');
-    painel.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;z-index:2147483647;background:#111;color:#fff;padding:14px;border-radius:12px;font-family:Arial;font-size:16px;text-align:center;box-shadow:0 4px 14px #0008;white-space:pre-line';
-    painel.id = 'bpd-captura'; painel.textContent = 'Lendo a lista...'; document.body.appendChild(painel);
-    var fim = function (cor, txt, ms) { painel.style.background = cor; painel.textContent = txt; _capRodando = false; setTimeout(function () { painel.remove(); }, ms); };
+    };
+    var cancelar = { t: 'Cancelar', bg: '#495057', cor: '#fff', f: function () { painel.remove(); _verRodando = false; } };
+    var gravar = function (pacotes, forcar) {
+      painel.style.background = '#111'; painel.textContent = 'Gravando na planilha...';
+      postJson(urlConsulta, { verificar: true, forcar: !!forcar, pacotes: pacotes }, function (err, j) {
+        if (err || !j || !j.ok) { fim('#b3261e', 'Erro na verificação.\n' + (err || (j && j.erro) || 'sem resposta'), 9000); return; }
+        if (j.precisaConfirmar) { aviso(pacotes, j); return; }
+        fim('#188038', '✅ Verificação gravada\n' + j.novos + ' novos · ' + j.atualizados + ' sem prateleira atualizados\n' + j.saiu + ' foram para Pré Triagem', 10000);
+      });
+    };
+    var aviso = function (pacotes, j) {
+      mostrar('#b3261e', '⚠ Atenção: ' + j.sairiam + ' de ' + j.semPrateleira + ' pacotes sem prateleira da planilha NÃO apareceram na lista do ML (' + j.recebidos + ' lidos).\nA lista pode estar incompleta. Se gravar, esses pacotes irão para Pré Triagem.',
+        [{ t: 'Gravar mesmo assim', bg: '#fff', cor: '#b3261e', f: function () { gravar(pacotes, true); } }, cancelar]);
+    };
     try {
-      var semNovos = 0, anterior = 0;
-      for (var t = 0; t < 120; t++) {
-        (textoDaPagina().match(/\b\d{11}\b/g) || []).forEach(function (id) { ids.add(id); });
-        painel.textContent = 'Lendo a lista...\n' + ids.size + ' pacotes encontrados';
-        if (ids.size === anterior) semNovos++; else { semNovos = 0; anterior = ids.size; }
-        area.scrollTop = area.scrollHeight; window.scrollTo(0, document.body.scrollHeight);
-        area.dispatchEvent(new Event('scroll', { bubbles: true })); await esperar(900);
-        if (semNovos >= 6) break;
-      }
-      if (ids.size === 0) { fim('#b3261e', 'Nenhum pacote encontrado.', 5000); return; }
-      painel.textContent = 'Enviando ' + ids.size + ' pacotes para a planilha...';
-      var corpo = JSON.stringify({ codigos: [...ids] });
-      var ok = function (resp) { fim('#188038', '✅ Lista enviada\n' + ids.size + ' pacotes encontrados' + (resp ? '\n' + resp : ''), resp ? 9000 : 5000); };
-      var erro = function (m) { fim('#b3261e', 'Erro ao enviar a lista.\n' + m, 7000); };
-      if (typeof GM_xmlhttpRequest === 'function') {
-        GM_xmlhttpRequest({ method: 'POST', url: urlLista, data: corpo, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, timeout: 60000,
-          onload: function (r) { if (r.status >= 400) { erro('Erro ' + r.status); return; } var tx = String(r.responseText || '').trim(); ok(/^\{/.test(tx) ? 'Resposta: ' + tx.slice(0, 120) : ''); },
-          onerror: function () { erro('Sem conexao'); }, ontimeout: function () { erro('Tempo esgotado'); } });
-      } else {
-        fetch(urlLista, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo }).then(function () { ok(''); }).catch(function (e) { erro(String(e)); });
-      }
+      var mapa = await lerListaEstoque(function (n) { painel.textContent = 'Lendo a lista...\n' + n + ' pacotes encontrados'; });
+      if (!mapa.size) { fim('#b3261e', 'Nenhum pacote encontrado.', 6000); return; }
+      var pacotes = [...mapa].map(function (p) { return { codigo: p[0], data: p[1] }; });
+      var comData = pacotes.filter(function (p) { return p.data; }).length;
+      if (!confirmarVer) { gravar(pacotes, false); return; }
+      painel.textContent = 'Conferindo ' + pacotes.length + ' pacotes com a planilha...';
+      postJson(urlConsulta, { verificar: true, simular: true, pacotes: pacotes }, function (err, j) {
+        if (err || !j || !j.ok) { fim('#b3261e', 'Erro na verificação.\n' + (err || (j && j.erro) || 'sem resposta'), 9000); return; }
+        if (j.precisaConfirmar) { aviso(pacotes, j); return; }
+        mostrar('#1864ab', 'Verificação · ' + pacotes.length + ' pacotes na lista (' + comData + ' com data)\n' + j.novos + ' novos na planilha\n' + j.atualizados + ' sem prateleira (registro em H)\n' + j.saiu + ' saíram da lista → Pré Triagem\n' + j.comPrateleira + ' já com prateleira (não mexo)',
+          [{ t: '✅ Gravar na planilha', bg: '#fff', cor: '#1864ab', f: function () { gravar(pacotes, false); } }, cancelar]);
+      });
     } catch (e) { fim('#b3261e', 'Erro ao ler a lista.', 7000); }
   }
 
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Função: Armazenagem / Retirada', function () { trocarFuncao(); });
-    GM_registerMenuCommand('Capturar datas do estoque agora', function () { capturarDatas(); });
-    GM_registerMenuCommand('Enviar lista de codigos do estoque agora', function () { enviarLista(); });
-    GM_registerMenuCommand('URL do script da lista de codigos', function () { var u = window.prompt('URL do script da lista (/exec):', urlLista); if (u && u.trim()) { urlLista = u.trim(); setV('urlLista', urlLista); } });
-    GM_registerMenuCommand('URL do script de datas', function () { var u = window.prompt('URL do script de datas (/exec):', urlDatas); if (u && u.trim()) { urlDatas = u.trim(); setV('urlDatas', urlDatas); } });
+    GM_registerMenuCommand('Verificação de pacote sem prateleira (agora)', function () { verificacaoSemPrateleira(); });
+    GM_registerMenuCommand('Ligar/Desligar confirmar antes de gravar a verificação', function () { confirmarVer = !confirmarVer; setV('confirmarVer', confirmarVer); toast('Confirmar antes de gravar: ' + (confirmarVer ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('URL do script de consulta (retirada)', function () { var u = window.prompt('URL do script de consulta (/exec):', urlConsulta); if (u && u.trim()) { urlConsulta = u.trim(); setV('urlConsulta', urlConsulta); } });
     GM_registerMenuCommand('Modo: Fixa / Alternado', function () { trocarModo(); });
     GM_registerMenuCommand('Ligar/Desligar pular tela Continuar (PICK UP)', function () { autoContinuar = !autoContinuar; setV('autoContinuar', autoContinuar); toast('Pular tela Continuar: ' + (autoContinuar ? 'LIGADO' : 'DESLIGADO')); });

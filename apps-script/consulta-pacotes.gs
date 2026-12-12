@@ -6,9 +6,6 @@
  *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa A e E e tira a ultima linha "Retirado" de H, so se A for "*Retirado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
  * Nunca apaga linhas e nunca mexe em outras colunas.
- *
- * COPIA DE REFERENCIA (implantacao versao 5 + correcao do formato de data, 12/12/2026).
- * O codigo oficial fica no projeto Apps Script "Projeto sem titulo" da conta saullomote@gmail.com.
  */
 const SHEET_ID = '1XZgj3q49fk8fq6MS2dsBKo-9i81dP03uMW_m40Nd6D8';
 const NOME_ABA = 'Histórico';
@@ -19,6 +16,10 @@ const COL_DATA_RETIRADA = 5; // E
 const COL_MOVIMENTACOES = 8;  // H: historico de movimentacoes (uma linha por evento)
 const TXT_RETIRADO = '*Retirado';
 const TZ = 'America/Sao_Paulo';
+const COL_DATA = 4;          // D
+const PRAT_PRE_TRIAGEM = '(L2) Pré Triagem';
+const RE_COD = /^\d{11}$/;
+const RE_DATA = /^\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/;
 
 function doGet(e) {
   try {
@@ -117,6 +118,121 @@ function _retirada(aba, lastRow, cod, desfazer, op) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- VERIFICACAO DE PACOTES SEM PRATELEIRA (POST) ----------
+function doPost(e) {
+  try {
+    const d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (d.verificar) return _verificar(d);
+    return _resp({ ok: false, erro: 'Acao desconhecida' });
+  } catch (err) {
+    return _resp({ ok: false, erro: String(err.message || err) });
+  }
+}
+
+function _verificar(d, abaTeste) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const lista = (Array.isArray(d.pacotes) ? d.pacotes : []).map(function (p) {
+      return { codigo: String(p && p.codigo || '').trim(), data: String(p && p.data || '').trim() };
+    }).filter(function (p) { return RE_COD.test(p.codigo); });
+    const mapa = new Map();
+    lista.forEach(function (p) { if (!mapa.has(p.codigo) || (!mapa.get(p.codigo) && p.data)) mapa.set(p.codigo, RE_DATA.test(p.data) ? p.data : ''); });
+    if (!mapa.size) return _resp({ ok: false, erro: 'Nenhum pacote valido recebido' });
+
+    const aba = abaTeste || SpreadsheetApp.openById(SHEET_ID).getSheetByName(NOME_ABA);
+    if (!aba) return _resp({ ok: false, erro: 'Aba nao encontrada: ' + NOME_ABA });
+    const gravar = !d.simular;   // simular:true calcula e conta, mas nao grava nada
+    const agora = new Date();
+    const agoraTxt = Utilities.formatDate(agora, TZ, 'dd/MM/yyyy') + ' às ' + Utilities.formatDate(agora, TZ, 'HH:mm');
+    const ultima = aba.getLastRow();
+    const linhas = ultima >= 2 ? aba.getRange(2, 1, ultima - 1, COL_MOVIMENTACOES).getValues() : [];
+
+    const existentes = new Set();      // codigos que ja tem alguma linha
+    const semPrat = [];                // linhas sem prateleira e sem status: {r, cod, h}
+    let comPrat = 0, comStatus = 0;
+    linhas.forEach(function (l, i) {
+      const cod = String(l[COL_PACOTE - 1] || '').trim();
+      if (!RE_COD.test(cod)) return;
+      existentes.add(cod);
+      const st = String(l[COL_STATUS - 1] || '').trim(), pr = String(l[COL_PRATELEIRA - 1] || '').trim();
+      if (st) { if (mapa.has(cod)) comStatus++; return; }
+      if (pr) { if (mapa.has(cod)) comPrat++; return; }
+      semPrat.push({ r: i + 2, cod: cod, h: String(l[COL_MOVIMENTACOES - 1] || '') });
+    });
+
+    // guarda de seguranca: lista incompleta (ex.: a tela nao carregou tudo) marcaria muitos pacotes como "saiu"
+    const sairam = semPrat.filter(function (x) { return !mapa.has(x.cod); });
+    if (!d.forcar && semPrat.length >= 10 && sairam.length > semPrat.length * 0.4) {
+      return _resp({ ok: true, verificar: true, precisaConfirmar: true, recebidos: mapa.size, semPrateleira: semPrat.length, sairiam: sairam.length });
+    }
+
+    const add = function (h, txt) { return h && h.trim() ? h.replace(/\s+$/, '') + '\n' + txt : txt; };
+    let atualizados = 0, saiu = 0, novos = [];
+
+    // 1) ja na planilha, sem prateleira, ainda na lista do ML
+    semPrat.forEach(function (x) {
+      if (mapa.has(x.cod)) {
+        let h = x.h; const data = mapa.get(x.cod);
+        if (data && h.indexOf('Pacote deu entrada ' + data) < 0) h = add(h, 'Pacote deu entrada ' + data);
+        h = add(h, 'Registrado sem prateleira ' + agoraTxt);
+        if (gravar) aba.getRange(x.r, COL_MOVIMENTACOES).setValue(h);
+        atualizados++;
+      } else {
+        // 2) saiu da lista do ML: mantem tudo, marca Pre Triagem para nao aparecer sem prateleira
+        if (gravar) {
+          aba.getRange(x.r, COL_MOVIMENTACOES).setValue(add(x.h, 'Saiu da lista do ML em ' + agoraTxt));
+          aba.getRange(x.r, COL_PRATELEIRA).setValue(PRAT_PRE_TRIAGEM);
+        }
+        saiu++;
+      }
+    });
+
+    // 3) pacote novo (sem nenhuma linha): cria no fim
+    mapa.forEach(function (data, cod) { if (!existentes.has(cod)) novos.push(cod); });
+    if (novos.length && gravar) {
+      const ini = Math.max(aba.getLastRow() + 1, 2), n = novos.length;
+      aba.getRange(ini, COL_PACOTE, n, 1).setNumberFormat('@').setValues(novos.map(function (c) { return [c]; }));
+      aba.getRange(ini, COL_DATA, n, 1).setNumberFormat('dd/MM/yyyy HH:mm:ss').setValues(novos.map(function () { return [agora]; }));
+      aba.getRange(ini, COL_MOVIMENTACOES, n, 1).setValues(novos.map(function (c) {
+        const data = mapa.get(c); return [(data ? 'Pacote deu entrada ' + data + '\n' : '') + 'Registrado sem prateleira ' + agoraTxt];
+      }));
+    }
+    SpreadsheetApp.flush();
+    return _resp({ ok: true, verificar: true, simulacao: !gravar, recebidos: mapa.size, novos: novos.length, atualizados: atualizados, saiu: saiu, comPrateleira: comPrat, comStatus: comStatus, codigosNovos: novos });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Teste interno (rodar pelo editor): cria uma aba temporaria, confere a verificacao e apaga a aba. Nao toca na aba Histórico.
+function _testeVerificacao() {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let t = ss.getSheetByName('_teste_verificacao'); if (t) ss.deleteSheet(t);
+  t = ss.insertSheet('_teste_verificacao');
+  try {
+    t.getRange(1, 1, 1, 9).setValues([['Status', 'Númeração', 'Prat', 'Data', 'Retirada', 'Venc', 'Op', 'Mov', 'Nome']]);
+    t.getRange(2, 2, 6, 1).setNumberFormat('@');
+    t.getRange(2, 1, 6, 9).setValues([
+      ['', '11111111111', '(L2) Prat 36', '', '', '', '', '', ''],
+      ['', '48000000001', '', '', '', '', '', 'Armazenado antes', ''],
+      ['', '48000000002', '', '', '', '', '', 'Historico antigo', ''],
+      ['', '48000000003', '(L2) Prat 5', '', '', '', '', '', ''],
+      ['*Retirado', '48000000004', '', '', '', '', '', 'Retirado — x', ''],
+      ['', '48000000005', '', '', '', '', '', 'Pacote deu entrada 11/12/2026 às 16:56', '']
+    ]);
+    const pk = [{ codigo: '48000000001', data: '10/12/2026 às 17:10' }, { codigo: '48000000005', data: '11/12/2026 às 16:56' }, { codigo: '48000000003', data: '10/12/2026 às 17:11' }, { codigo: '48000000099', data: '12/12/2026 às 01:00' }, { codigo: '48000000098', data: '' }];
+    const sim = JSON.parse(_verificar({ verificar: true, simular: true, pacotes: pk }, t).getContent());
+    Logger.log('SIMULACAO: ' + JSON.stringify(sim) + ' | linhas=' + t.getLastRow());
+    const r = JSON.parse(_verificar({ verificar: true, pacotes: pk }, t).getContent());
+    Logger.log('RESULTADO: ' + JSON.stringify(r));
+    t.getRange(1, 1, t.getLastRow(), 9).getValues().forEach(function (l, i) { Logger.log('L' + (i + 1) + ': ' + JSON.stringify(l)); });
+    const r2 = JSON.parse(_verificar({ verificar: true, pacotes: pk }, t).getContent());
+    Logger.log('2a VEZ: ' + JSON.stringify(r2) + ' | H L3=' + JSON.stringify(t.getRange(3, 8).getValue()));
+    Logger.log('D da linha nova (formato): ' + t.getRange(8, 4).getNumberFormat() + ' | B: ' + t.getRange(8, 2).getNumberFormat());
+  } finally { ss.deleteSheet(t); }
 }
 
 function _resp(obj) {
