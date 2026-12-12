@@ -33,7 +33,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.11 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada  | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml.user.js) |
 | 2.12 | `1dedd07` | Retirada: guarda o código do QR do cliente (ex.: LONA.946191) e lista as retiradas não finalizadas no 📋 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml.user.js) |
 | 2.13 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml.user.js) |
-| 2.14 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q: envia os códigos e a planilha adiciona os que faltam) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml.user.js) |
+| 2.14 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q: envia os códigos e a planilha adiciona os que faltam) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml.user.js) |
+| 2.15 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (lê lista + datas; mostra resumo e só grava ao confirmar; nunca apaga linhas). Removidos 📅 e 📥 antigos (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -51,7 +52,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.9 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada  | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml-pc.user.js) |
 | 1.10 | `1dedd07` | Retirada: guarda o código do QR do cliente e lista as retiradas não finalizadas no 📋 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml-pc.user.js) |
 | 1.11 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml-pc.user.js) |
-| 1.12 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml-pc.user.js) |
+| 1.12 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml-pc.user.js) |
+| 1.13 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (igual ao celular) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
@@ -66,3 +68,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 
 ## Como voltar a uma versão antiga
 Abra o link fixo da versão no navegador do aparelho; o Tampermonkey pergunta se quer instalar/atualizar. Desligue a atualização automática do script para ele não voltar sozinho.
+
+
+## Script do Google (consulta/retirada)
+Versão implantada **7** (12/12/2026): novo `doPost` → `_verificar` (nunca apaga linhas; simulação; trava de lista incompleta). Cópia exata em `apps-script/consulta-pacotes.gs`.
