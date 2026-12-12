@@ -51,7 +51,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.29 | `3b2e113` | Tela "Você já escaneou este pacote": volta a clicar em Entendi sozinho (~1,5 s depois do aviso); o aviso dura até a tela sair. PICK UP continua SEM clique automático, com alarme alto até você confirmar | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3b2e113/agencia-ml.user.js) |
 | 2.30 | `5faa43d` | Na tela de bipagem do ML (/operations/scanner) o chip desce (188 px) para não cobrir o botão de digitar o código manualmente; cartão e lista acompanham. Nas outras telas continua no alto | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5faa43d/agencia-ml.user.js) |
 | 2.31 | `3bf34b2` | Removido o Voltar automático quando as telas PICK UP / "já escaneou" se repetem. Os alarmes e o clique em Entendi continuam | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3bf34b2/agencia-ml.user.js) |
-| 2.32 | `da16be0` | Tela PICK UP: alarme forte (pisca + som) e ~0,8 s depois o script clica em VOLTAR (seta do ML; senão, voltar do navegador); nunca clica em Continuar; o alarme para quando a tela sai. Tela "já escaneou": alarme + clique em Entendi, como antes (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/da16be0/agencia-ml.user.js) |
+| 2.32 | `da16be0` | Tela PICK UP: alarme forte (pisca + som) e ~0,8 s depois o script clica em VOLTAR (seta do ML; senão, voltar do navegador); nunca clica em Continuar; o alarme para quando a tela sai. Tela "já escaneou": alarme + clique em Entendi, como antes | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/da16be0/agencia-ml.user.js) |
+| 2.33 | `d956b72` | Tela PICK UP: alarme + ~0,8 s depois clica em CONTINUAR (1ª vez). Se a tela PICK UP reaparecer em até 3 s depois desse clique, clica em VOLTAR. Depois do Voltar, o próximo PICK UP volta a clicar em Continuar. "Já escaneou": igual (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d956b72/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -87,7 +88,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.27 | `3b2e113` | Igual ao celular 2.29 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3b2e113/agencia-ml-pc.user.js) |
 | 1.28 | `5faa43d` | Igual ao celular 2.30 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5faa43d/agencia-ml-pc.user.js) |
 | 1.29 | `3bf34b2` | Igual ao celular 2.31 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3bf34b2/agencia-ml-pc.user.js) |
-| 1.30 | `da16be0` | Igual ao celular 2.32 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/da16be0/agencia-ml-pc.user.js) |
+| 1.30 | `da16be0` | Igual ao celular 2.32 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/da16be0/agencia-ml-pc.user.js) |
+| 1.31 | `d956b72` | Igual ao celular 2.33 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d956b72/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
