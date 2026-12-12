@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.25.0
+// @version      1.26.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -589,8 +589,6 @@
   setTimeout(function () { checarContador(); if (_ultN === null) _ultN = 0; }, 1500);
   setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
-  // Tela "Voce esta recebendo pacotes de PICK UP -> Continuar": aparece na 1a bipagem. Toca em Continuar sozinho
-  // (so quando o servico e PICK UP; se for outro servico, nao toca e avisa).
   // LOOP do ML: as telas "PICK UP / Continuar" e "Voce ja escaneou este pacote" ficam se alternando sem parar. Quando isso acontece
   // (PICK UP e laranja ALTERNANDO: 3 telas seguidas em ate 6 s) o script para de tocar nelas e clica em VOLTAR (seta do cabecalho do ML; senao, voltar do navegador).
   var _loopEv = [], _loopPausa = 0;
@@ -614,38 +612,51 @@
     beep('warn'); toast('↩ ML travou (tela repetindo): cliquei em Voltar', 'mov');
     return true;
   }
-  var autoContinuar = getV('autoContinuar', true), _contClicado = false, _contContado = false;
-  function verTelaContinuar() {
-    if (!autoContinuar) return;
-    var t = document.body.innerText || '';
-    if (!/Voc[eê] est[aá] recebendo pacotes de/i.test(t)) { _contClicado = false; _contContado = false; return; }
-    if (_contClicado || Date.now() < _loopPausa) return;
-    if (!_contContado) { _contContado = true; if (contarLoop('cont')) { _contClicado = true; return; } }
-    if (!/PICK\s*UP/i.test(t)) { _contClicado = true; toast('Servico diferente de PICK UP: toque em Continuar', 'mov'); beep('warn'); return; }
-    var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
-    for (var i = 0; i < bts.length; i++) if (/^\s*Continuar\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
-    if (!bt) return;
-    _contClicado = true;
-    setTimeout(function () { try { bt.click(); } catch (e) {} }, 350);
+  // TELAS DE ALERTA DO ML (o script NAO toca mais em Continuar nem em Entendi: a confirmacao e sempre manual).
+  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo ate a tela sair.
+  //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) ate a tela sair.
+  // O alarme para sozinho quando voce confirma no botao do ML e a tela some. Se as 2 telas ficarem alternando (loop), clica em Voltar.
+  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null;
+  function tomAlarme(forte) {
+    try {
+      _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+      var t = _ac.currentTime, o = _ac.createOscillator(), g = _ac.createGain();
+      o.type = forte ? 'square' : 'sine'; o.frequency.value = forte ? 1000 : 520; o.connect(g); g.connect(_ac.destination);
+      g.gain.setValueAtTime(forte ? 0.9 : 0.2, t); o.start(t); o.stop(t + (forte ? 0.35 : 0.14));
+    } catch (e) {}
   }
-  setInterval(verTelaContinuar, 300);
-
-  // Tela laranja "Voce ja escaneou este pacote" -> Entendi: toca em Entendi sozinho (so essa tela; o aviso de
-  // "pacote de outro servico" NAO e pulado, porque indica erro). Mostra um aviso nosso no lugar.
-  var autoEntendi = getV('autoEntendi', true), _entClicado = false, _entContado = false;
-  function verTelaEntendi() {
-    if (!autoEntendi) return;
-    var t = document.body.innerText || '';
-    if (!/Voc[eê] j[aá] escaneou este pacote/i.test(t)) { _entClicado = false; _entContado = false; return; }
-    if (_entClicado || Date.now() < _loopPausa) return;
-    if (!_entContado) { _entContado = true; if (contarLoop('ent')) { _entClicado = true; return; } }
-    var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
-    for (var i = 0; i < bts.length; i++) if (/^\s*Entendi\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
-    if (!bt) return;
-    _entClicado = true;
-    setTimeout(function () { try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }, 350);
+  function pararAlarme() {
+    if (_alertaTimer) { clearInterval(_alertaTimer); _alertaTimer = null; }
+    if (_alertaPisca) { clearInterval(_alertaPisca); _alertaPisca = null; }
+    if (_alertaOv) { try { _alertaOv.remove(); } catch (e) {} _alertaOv = null; }
+    try { document.documentElement.removeAttribute('data-bpd-alarme'); } catch (e) {}
   }
-  setInterval(verTelaEntendi, 300);
+  function iniciarAlarme(estado) {
+    pararAlarme();
+    try { document.documentElement.setAttribute('data-bpd-alarme', estado); } catch (e) {}
+    var ov = document.createElement('div'); _alertaOv = ov;
+    if (estado === 'pick') {
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483640;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:96px;text-align:center';
+      ov.textContent = '⚠ PICK UP — confirme no botão';
+      var on = true; _alertaPisca = setInterval(function () { on = !on; ov.style.opacity = on ? '1' : '0.05'; }, 350);
+      tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
+    } else {
+      ov.style.cssText = 'position:fixed;left:0;right:0;top:96px;z-index:2147483640;pointer-events:none;background:#e8590c;color:#fff;font:700 15px system-ui,Arial,sans-serif;text-align:center;padding:8px 10px';
+      ov.textContent = '⚠ Pacote já escaneado — confirme no botão';
+      tomAlarme(false); _alertaTimer = setInterval(function () { tomAlarme(false); setTimeout(function () { tomAlarme(false); }, 220); }, 1800);
+    }
+    (document.body || document.documentElement).appendChild(ov);
+  }
+  function verTelasAlerta() {
+    var t = document.body ? (document.body.innerText || '') : '';
+    var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
+    if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
+      _alertaEstado = est; pararAlarme();
+      if (est && contarLoop(est === 'pick' ? 'cont' : 'ent')) return;   // loop: ja clicou em Voltar
+    }
+    if (est && !_alertaTimer && Date.now() >= _loopPausa) iniciarAlarme(est);
+  }
+  setInterval(verTelasAlerta, 300);
 
   // RETIRADA: depois de ler o QR do cliente, o ML mostra "Identifique o pacote" com o codigo do pacote na tela.
   // Le esse numero (11 digitos) e mostra a prateleira sozinho. So na funcao Retirada; nao grava nada.
@@ -1007,8 +1018,6 @@
     GM_registerMenuCommand('Ligar/Desligar confirmar antes de gravar a verificação', function () { confirmarVer = !confirmarVer; setV('confirmarVer', confirmarVer); toast('Confirmar antes de gravar: ' + (confirmarVer ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('URL do script de consulta (retirada)', function () { var u = window.prompt('URL do script de consulta (/exec):', urlConsulta); if (u && u.trim()) { urlConsulta = u.trim(); setV('urlConsulta', urlConsulta); } });
     GM_registerMenuCommand('Modo: Fixa / Manual', function () { trocarModo(); });
-    GM_registerMenuCommand('Ligar/Desligar pular tela Continuar (PICK UP)', function () { autoContinuar = !autoContinuar; setV('autoContinuar', autoContinuar); toast('Pular tela Continuar: ' + (autoContinuar ? 'LIGADO' : 'DESLIGADO')); });
-    GM_registerMenuCommand('Ligar/Desligar pular tela Entendi (ja escaneado)', function () { autoEntendi = !autoEntendi; setV('autoEntendi', autoEntendi); toast('Pular tela Entendi: ' + (autoEntendi ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('Ligar/Desligar ajuste automatico do leitor externo', function () { autoLeitor = !autoLeitor; setV('autoLeitor', autoLeitor); _leitorVisto = []; toast('Ajuste automatico do leitor: ' + (autoLeitor ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('Trocar operador', function () {
       var n = window.prompt('Operador (' + OPERADORES.join(', ') + '):', operador);
