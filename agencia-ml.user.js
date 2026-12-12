@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.10.0
+// @version      2.11.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -609,10 +609,64 @@
     if (funcao !== 'retirada') return;
     if (/Voc[eê] entregou (o|esse) pacote/i.test(document.body.innerText || '')) mostrarBotaoRetirar();
   }, 500);
+  // LEITOR EXTERNO do ML: Armazenar -> deixa LIGADO (leitor); Retirada -> deixa DESLIGADO (camera).
+  // Ajusta uma vez cada vez que o interruptor aparece (nao briga se voce mexer na mao) e quando troca a funcao.
+  var autoLeitor = getV('autoLeitor', true) !== false;
+  var _leitorVisto = [], _leitorUrlTs = 0;
+  function achaInterruptorLeitor() {
+    var els = document.querySelectorAll('div,label,span,p,li'), alvo = null;
+    for (var i = 0; i < els.length; i++) {
+      var t = els[i].textContent || '';
+      if (t.length < 160 && /Usar um leitor externo/i.test(t)) alvo = els[i];   // o ultimo (mais interno) que casa
+    }
+    for (var c = alvo, n = 0; c && n < 6; c = c.parentElement, n++) {
+      var sw = c.querySelector('input[type=checkbox],[role=switch],[aria-checked],button[aria-pressed]');
+      if (sw) return sw;
+    }
+    return null;
+  }
+  function interruptorLigado(sw) {
+    if (sw.tagName === 'INPUT') return !!sw.checked;
+    var a = sw.getAttribute('aria-checked'); if (a === null) a = sw.getAttribute('aria-pressed');
+    return a === 'true';
+  }
+  function urlLeitorPermitido() {   // no maximo 2 recarregamentos por 10 min (evita ficar recarregando se o ML ignorar o endereco)
+    try {
+      var r = JSON.parse(sessionStorage.getItem('bpd_leitor_url') || '{}'), agora = Date.now();
+      if (!r.ts || agora - r.ts > 600000) r = { ts: agora, n: 0 };
+      if (r.n >= 2) return false;
+      r.n++; sessionStorage.setItem('bpd_leitor_url', JSON.stringify(r)); return true;
+    } catch (e) { return false; }
+  }
+  function ajustarLeitor() {
+    if (!autoLeitor || !ativo) return;
+    var sw = achaInterruptorLeitor();
+    var quer = funcao === 'armazenagem';   // true = leitor externo ligado
+    if (!sw) {   // sem o interruptor na tela: tenta pelo endereco (external_device=true|false), no maximo 1 vez a cada 20s
+      var m = /([?&]external_device=)(true|false)/.exec(location.search);
+      if (m && (m[2] === 'true') !== quer && /\/operations\/scanner/.test(location.pathname) && urlLeitorPermitido()) {
+        location.replace(location.pathname + location.search.replace(m[0], m[1] + quer) + location.hash);
+      }
+      return;
+    }
+    if (_leitorVisto.indexOf(sw) >= 0) return;
+    _leitorVisto.push(sw); if (_leitorVisto.length > 20) _leitorVisto.shift();
+    if (interruptorLigado(sw) === quer) return;
+    try { sw.click(); } catch (e) {}
+    setTimeout(function () {
+      if (interruptorLigado(sw) !== quer) { try { (sw.closest('label') || sw.parentElement || sw).click(); } catch (e) {} }
+      setTimeout(function () {
+        if (interruptorLigado(sw) === quer) toast('🔧 Leitor externo ' + (quer ? 'LIGADO (armazenar)' : 'DESLIGADO (retirada: câmera)'), 'env');
+        else toast('⚠ não consegui ajustar o leitor externo — ajuste na mão', 'mov');
+      }, 700);
+    }, 600);
+  }
+  setInterval(ajustarLeitor, 900);
+
   function trocarFuncao() {
     funcao = funcao === 'armazenagem' ? 'retirada' : 'armazenagem'; setV('funcao', funcao);
     if (modoEscolha || pendente) fecharPainel();
-    card.style.display = 'none'; _consSeq++; desenharChip();
+    card.style.display = 'none'; _consSeq++; desenharChip(); _leitorVisto = []; _leitorUrlTs = 0;
     toast(funcao === 'retirada' ? 'Função RETIRADA: bipe o pacote para ver a prateleira' : 'Função ARMAZENAGEM: bipe o pacote para guardar');
     if (funcao === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
   }
@@ -626,6 +680,7 @@
     GM_registerMenuCommand('Modo: Fixa / Alternado', function () { trocarModo(); });
     GM_registerMenuCommand('Ligar/Desligar pular tela Continuar (PICK UP)', function () { autoContinuar = !autoContinuar; setV('autoContinuar', autoContinuar); toast('Pular tela Continuar: ' + (autoContinuar ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('Ligar/Desligar pular tela Entendi (ja escaneado)', function () { autoEntendi = !autoEntendi; setV('autoEntendi', autoEntendi); toast('Pular tela Entendi: ' + (autoEntendi ? 'LIGADO' : 'DESLIGADO')); });
+    GM_registerMenuCommand('Ligar/Desligar ajuste automatico do leitor externo', function () { autoLeitor = !autoLeitor; setV('autoLeitor', autoLeitor); _leitorVisto = []; toast('Ajuste automatico do leitor: ' + (autoLeitor ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('Trocar operador', function () {
       var n = window.prompt('Operador (' + OPERADORES.join(', ') + '):', operador);
       if (n && n.trim()) { operador = n.trim(); setV('operador', operador); }
