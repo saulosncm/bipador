@@ -3,6 +3,7 @@
  *  ?pacote=COD   -> {ok, consulta:true, encontrado, pacote, prateleira, status, dataRetirada, linha}   (somente leitura)
  *  ?ping=1       -> {ok:true}
  *  ?retirar=COD&op=NOME[&cliente=ABCD.123456] -> marca como retirado: A = "*Retirado", E = data/hora agora e acrescenta "Retirado — data (op)" na coluna H (so se A estiver vazia)
+ *  ?qr=COD&cliente=ABCD.123456&op=NOME -> registra na coluna H "QR cliente ABCD.123456 — data (op)" assim que o QR do cliente e ligado ao pacote (NAO muda status; ignora se ja retirado ou se a mesma linha ja existe)
  *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa A e E e tira a ultima linha "Retirado" de H, so se A for "*Retirado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
  * Unica exclusao: na verificacao (POST verificar), a linha SEM prateleira e SEM status que saiu da lista do ML e removida. Linhas com prateleira ou status nunca sao tocadas.
@@ -28,6 +29,8 @@ function doGet(e) {
     const aba = SpreadsheetApp.openById(SHEET_ID).getSheetByName(NOME_ABA);
     if (!aba) return _resp({ ok: false, erro: 'Aba nao encontrada: ' + NOME_ABA });
     const lastRow = aba.getLastRow();
+
+    if (p.qr) return _registrarQr(aba, lastRow, String(p.qr).trim(), String(p.cliente || '').trim().toUpperCase(), String(p.op || '').trim());
 
     if (p.retirar || p.desfazer) return _retirada(aba, lastRow, String(p.retirar || p.desfazer).trim(), !!p.desfazer, String(p.op || '').trim(), String(p.cliente || '').trim());
 
@@ -115,6 +118,29 @@ function _retirada(aba, lastRow, cod, desfazer, op, cliente) {
     aba.getRange(r, COL_MOVIMENTACOES).setValue(movA ? (movA + '\n' + nova) : nova);
     SpreadsheetApp.flush();
     return _resp({ ok: true, retirada: true, encontrado: true, retirado: true, pacote: cod, dataRetirada: _fmt(agora), linha: r });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// registra o QR do cliente no pacote assim que e identificado (antes da entrega terminar)
+function _registrarQr(aba, lastRow, cod, cliente, op) {
+  if (!/^[A-Z]{3,6}\.\d{4,8}$/.test(cliente)) return _resp({ ok: true, qr: true, registrado: false, motivo: 'cliente invalido', pacote: cod });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const r = _achar(aba, lastRow, cod);
+    if (!r) return _resp({ ok: true, qr: true, encontrado: false, pacote: cod });
+    const st = String(aba.getRange(r, COL_STATUS).getValue() || '').trim();
+    if (st) return _resp({ ok: true, qr: true, encontrado: true, registrado: false, motivo: 'status ' + st, pacote: cod, linha: r });
+    const mov = String(aba.getRange(r, COL_MOVIMENTACOES).getValue() || '');
+    if (mov.split('\n').some(function (l) { return l.indexOf('QR cliente ' + cliente + ' — ') === 0; })) {
+      return _resp({ ok: true, qr: true, encontrado: true, registrado: false, motivo: 'ja registrado', pacote: cod, linha: r });
+    }
+    const nova = 'QR cliente ' + cliente + ' — ' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ' (' + (op || 's/op') + ')';
+    aba.getRange(r, COL_MOVIMENTACOES).setValue(mov ? (mov.replace(/\s+$/, '') + '\n' + nova) : nova);
+    SpreadsheetApp.flush();
+    return _resp({ ok: true, qr: true, encontrado: true, registrado: true, pacote: cod, linha: r });
   } finally {
     lock.releaseLock();
   }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.23.0
+// @version      2.24.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -93,8 +93,8 @@
     var m = String(txt || '').match(RE_CLIENTE); if (!m) return false;
     var q = m[1], agora = Date.now();
     _qAtual = q; _qAtualTs = agora; syncRets();
-    // mesma leitura repetida (ainda sem pacote ligado). Se o QR ja foi ligado a um pacote, e outro pacote do mesmo cliente: nova entrada
-    for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].q === q && !RETS[i].pk && RETS[i].st === 'aberta' && agora - RETS[i].t < 30 * 60 * 1000) return true;
+    // mesma leitura repetida (camera + chamada de rede da mesma leitura, ou ainda sem pacote ligado). Mesmo QR lido de novo lido de novo pela camera/leitor depois de ligado a um pacote = outro pacote do mesmo cliente: nova entrada (a chamada de rede da mesma leitura, em ate 25 s, nao conta)
+    for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].q === q && RETS[i].st === 'aberta' && ((!RETS[i].pk && agora - RETS[i].t < 30 * 60 * 1000) || (fonte === 'rede' && agora - RETS[i].t < 25 * 1000))) return true;
     RETS.push({ q: q, t: agora, st: 'aberta', f: fonte }); salvarRets();
     toast('📥 QR do cliente guardado: ' + q, 'mov');
     return true;
@@ -588,6 +588,27 @@
 
   // RETIRADA: depois de ler o QR do cliente, o ML mostra "Identifique o pacote" com o codigo do pacote na tela.
   // Le esse numero (11 digitos) e mostra a prateleira sozinho. So na funcao Retirada; nao grava nada.
+  // Assim que o pacote e identificado, grava na coluna H o QR do cliente que acabou de ser ligado a ele (nao muda o status).
+  // So usa o vinculo EXATO (QR ligado a este pacote); se nao houver, a retirada final tenta de novo.
+  function enviarQr(pk, tentativa) {
+    tentativa = tentativa || 0;
+    var q = ''; syncRets();
+    for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].pk === pk && RETS[i].st === 'aberta') { q = RETS[i].q; break; }
+    if (!q) return;
+    var env = {}; try { env = getV('qrEnv', {}) || {}; } catch (e) {}
+    var chave = pk + '|' + q, agora = Date.now();
+    if (tentativa === 0 && env[chave] && agora - env[chave] < 6 * 3600 * 1000) return;
+    getJson(urlAcao('qr', pk) + '&cliente=' + encodeURIComponent(q), function (err, j) {
+      if (err || !j || !j.ok || j.qr !== true) {
+        if (tentativa < 3) setTimeout(function () { enviarQr(pk, tentativa + 1); }, 4000 * (tentativa + 1));
+        else toast('⚠ QR do cliente não gravado agora (tento de novo ao finalizar)', 'mov');
+        return;
+      }
+      env[chave] = Date.now(); Object.keys(env).forEach(function (k) { if (Date.now() - env[k] > 24 * 3600 * 1000) delete env[k]; });
+      try { setV('qrEnv', env); } catch (e) {}
+      if (j.registrado) toast('📥 QR ' + q + ' gravado no pacote ' + pk, 'mov');
+    });
+  }
   var _identCod = '';
   function verTelaIdentifique() {
     if (funcao !== 'retirada' || !ativo) return;
@@ -596,6 +617,7 @@
     var m = t.match(/(?:^|\D)(\d{11})(?!\d)/);
     if (!m || m[1] === _identCod) return;
     _identCod = m[1]; _ultCons = m[1]; _ultConsTs = Date.now(); vincularRet(m[1]);
+    enviarQr(m[1]);
     consultar(m[1]);
   }
   setInterval(verTelaIdentifique, 400);
