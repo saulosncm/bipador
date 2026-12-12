@@ -34,7 +34,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.12 | `1dedd07` | Retirada: guarda o código do QR do cliente (ex.: LONA.946191) e lista as retiradas não finalizadas no 📋 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml.user.js) |
 | 2.13 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml.user.js) |
 | 2.14 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q: envia os códigos e a planilha adiciona os que faltam) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml.user.js) |
-| 2.15 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (lê lista + datas; mostra resumo e só grava ao confirmar; nunca apaga linhas). Removidos 📅 e 📥 antigos (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml.user.js) |
+| 2.15 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (lê lista + datas; mostra resumo e só grava ao confirmar; nunca apaga linhas). Removidos 📅 e 📥 antigos | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml.user.js) |
+| 2.16 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H ("· QR cliente LONA.946191"), quando foi lido (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -53,15 +54,17 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.10 | `1dedd07` | Retirada: guarda o código do QR do cliente e lista as retiradas não finalizadas no 📋 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml-pc.user.js) |
 | 1.11 | `9dc66e2` | Botão 📅 "Capturar datas" na tela Estoque (antigo atalho ##qq do Tasker) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9dc66e2/agencia-ml-pc.user.js) |
 | 1.12 | `cca0197` | Botão 📥 "Enviar lista" na tela Estoque (antigo atalho ##q) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cca0197/agencia-ml-pc.user.js) |
-| 1.13 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (igual ao celular) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml-pc.user.js) |
+| 1.13 | `699ba3b` | Botão 📥 "Verificação de pacote sem prateleira" (igual ao celular) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/699ba3b/agencia-ml-pc.user.js) |
+| 1.14 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 7** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 8** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
+  - v8: `?retirar` aceita `&cliente=ABCD.123456` e acrescenta " · QR cliente …" à linha de retirada em H (opcional)
   - v6/v7: `doPost` → verificação de pacote sem prateleira (nunca apaga linhas; simulação; trava de lista incompleta)
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
