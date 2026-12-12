@@ -2,7 +2,7 @@
  * Consulta e retirada de pacotes - Agencia ML (script independente).
  *  ?pacote=COD   -> {ok, consulta:true, encontrado, pacote, prateleira, status, dataRetirada, linha}   (somente leitura)
  *  ?ping=1       -> {ok:true}
- *  ?retirar=COD&op=NOME -> marca como retirado: A = "*Retirado", E = data/hora agora e acrescenta "Retirado — data (op)" na coluna H (so se A estiver vazia)
+ *  ?retirar=COD&op=NOME[&cliente=ABCD.123456] -> marca como retirado: A = "*Retirado", E = data/hora agora e acrescenta "Retirado — data (op)" na coluna H (so se A estiver vazia)
  *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa A e E e tira a ultima linha "Retirado" de H, so se A for "*Retirado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
  * Nunca apaga linhas e nunca mexe em outras colunas.
@@ -30,7 +30,7 @@ function doGet(e) {
     if (!aba) return _resp({ ok: false, erro: 'Aba nao encontrada: ' + NOME_ABA });
     const lastRow = aba.getLastRow();
 
-    if (p.retirar || p.desfazer) return _retirada(aba, lastRow, String(p.retirar || p.desfazer).trim(), !!p.desfazer, String(p.op || '').trim());
+    if (p.retirar || p.desfazer) return _retirada(aba, lastRow, String(p.retirar || p.desfazer).trim(), !!p.desfazer, String(p.op || '').trim(), String(p.cliente || '').trim());
 
     if (p.pacote) {
       const cod = String(p.pacote).trim();
@@ -81,7 +81,7 @@ function _info(aba, r, cod) {
   };
 }
 
-function _retirada(aba, lastRow, cod, desfazer, op) {
+function _retirada(aba, lastRow, cod, desfazer, op, cliente) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -111,7 +111,8 @@ function _retirada(aba, lastRow, cod, desfazer, op) {
     aba.getRange(r, COL_DATA_RETIRADA).setValue(agora);
     // registra na coluna H (Movimentacoes), no mesmo formato da bipagem: "Retirado — dd/MM/yyyy HH:mm (operador)"
     const movA = String(aba.getRange(r, COL_MOVIMENTACOES).getValue() || '');
-    const nova = 'Retirado — ' + Utilities.formatDate(agora, TZ, 'dd/MM/yyyy HH:mm') + ' (' + (op || 's/op') + ')';
+    let nova = 'Retirado — ' + Utilities.formatDate(agora, TZ, 'dd/MM/yyyy HH:mm') + ' (' + (op || 's/op') + ')';
+    if (/^[A-Za-z]{3,6}\.\d{4,8}$/.test(cliente || '')) nova += ' · QR cliente ' + cliente.toUpperCase();   // codigo lido no QR do cliente (opcional)
     aba.getRange(r, COL_MOVIMENTACOES).setValue(movA ? (movA + '\n' + nova) : nova);
     SpreadsheetApp.flush();
     return _resp({ ok: true, retirada: true, encontrado: true, retirado: true, pacote: cod, dataRetirada: _fmt(agora), linha: r });

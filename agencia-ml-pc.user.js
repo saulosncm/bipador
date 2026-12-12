@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.13.0
+// @version      1.14.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -634,9 +634,16 @@
   }
   // marca o pacote como retirado na planilha (coluna A "*Retirado" + coluna E data/hora). Um toque por pacote.
   function urlAcao(acao, cod) { return urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + acao + '=' + encodeURIComponent(cod) + '&op=' + encodeURIComponent(operador); }
+  function clienteDe(cod) {   // codigo do QR do cliente ligado a este pacote (so se tiver certeza)
+    var agora = Date.now(), i, r;
+    for (i = RETS.length - 1; i >= 0; i--) { r = RETS[i]; if (r.pk === cod && r.st !== 'recusada' && r.st !== 'dispensada' && agora - r.t < 60 * 60 * 1000) return r.q; }
+    var sem = RETS.filter(function (x) { return !x.pk && (x.st === 'aberta' || x.st === 'ok') && agora - x.t < 10 * 60 * 1000; });
+    return sem.length === 1 ? sem[0].q : '';
+  }
   function retirar(cod, prat, bt) {
     bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
-    getJson(urlAcao('retirar', cod), function (err, j) {
+    var cli = ''; try { cli = clienteDe(cod) || ''; } catch (e) {}
+    getJson(urlAcao('retirar', cod) + (cli ? '&cliente=' + encodeURIComponent(cli) : ''), function (err, j) {
       bt.__busy = false;
       if (err || !j || !j.ok || j.retirada !== true) {
         beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO GRAVOU', (err || (j && j.erro) || 'atualize o script de consulta') + ' · toque no botão para tentar de novo',
