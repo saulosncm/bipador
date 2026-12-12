@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.25.0
+// @version      2.26.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -591,12 +591,36 @@
 
   // Tela "Voce esta recebendo pacotes de PICK UP -> Continuar": aparece na 1a bipagem. Toca em Continuar sozinho
   // (so quando o servico e PICK UP; se for outro servico, nao toca e avisa).
-  var autoContinuar = getV('autoContinuar', true), _contClicado = false;
+  // LOOP do ML: as telas "PICK UP / Continuar" e "Voce ja escaneou este pacote" ficam se alternando sem parar. Quando isso acontece
+  // (3 telas laranja ou 4 telas PICK UP em 30 s) o script para de tocar nelas e clica em VOLTAR (seta do cabecalho do ML; senao, voltar do navegador).
+  var _loopEv = [], _loopPausa = 0;
+  function achaVoltar() {
+    var els = document.querySelectorAll('button,a,[role=button]'), melhor = null;
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i], rotulo = ((e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('data-testid') || '')).toLowerCase();
+      if (/voltar|back|anterior/.test(rotulo) && !/^\s*(continuar|entendi)\s*$/i.test(e.textContent || '')) return e;
+      var r = e.getBoundingClientRect();
+      if (!melhor && r.top >= 0 && r.top < 140 && r.left < 110 && r.width > 0 && r.width < 90 && r.height < 90 && e.querySelector('svg,img') && !(e.textContent || '').trim()) melhor = e;
+    }
+    return melhor;
+  }
+  function contarLoop(tipo) {   // true = loop detectado e Voltar clicado (quem chamou nao deve tocar na tela)
+    var agora = Date.now(); _loopEv = _loopEv.filter(function (x) { return agora - x.t < 30000; }); _loopEv.push({ t: agora, k: tipo });
+    var no = _loopEv.filter(function (x) { return x.k === 'ent'; }).length, nc = _loopEv.filter(function (x) { return x.k === 'cont'; }).length;
+    if (no < 3 && nc < 4) return false;
+    _loopEv = []; _loopPausa = agora + 6000;
+    var b = achaVoltar();
+    try { if (b) b.click(); else history.back(); } catch (e) {}
+    beep('warn'); toast('↩ ML travou (tela repetindo): cliquei em Voltar', 'mov');
+    return true;
+  }
+  var autoContinuar = getV('autoContinuar', true), _contClicado = false, _contContado = false;
   function verTelaContinuar() {
     if (!autoContinuar) return;
     var t = document.body.innerText || '';
-    if (!/Voc[eê] est[aá] recebendo pacotes de/i.test(t)) { _contClicado = false; return; }
-    if (_contClicado) return;
+    if (!/Voc[eê] est[aá] recebendo pacotes de/i.test(t)) { _contClicado = false; _contContado = false; return; }
+    if (_contClicado || Date.now() < _loopPausa) return;
+    if (!_contContado) { _contContado = true; if (contarLoop('cont')) { _contClicado = true; return; } }
     if (!/PICK\s*UP/i.test(t)) { _contClicado = true; toast('Servico diferente de PICK UP: toque em Continuar', 'mov'); beep('warn'); return; }
     var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
     for (var i = 0; i < bts.length; i++) if (/^\s*Continuar\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
@@ -608,12 +632,13 @@
 
   // Tela laranja "Voce ja escaneou este pacote" -> Entendi: toca em Entendi sozinho (so essa tela; o aviso de
   // "pacote de outro servico" NAO e pulado, porque indica erro). Mostra um aviso nosso no lugar.
-  var autoEntendi = getV('autoEntendi', true), _entClicado = false;
+  var autoEntendi = getV('autoEntendi', true), _entClicado = false, _entContado = false;
   function verTelaEntendi() {
     if (!autoEntendi) return;
     var t = document.body.innerText || '';
-    if (!/Voc[eê] j[aá] escaneou este pacote/i.test(t)) { _entClicado = false; return; }
-    if (_entClicado) return;
+    if (!/Voc[eê] j[aá] escaneou este pacote/i.test(t)) { _entClicado = false; _entContado = false; return; }
+    if (_entClicado || Date.now() < _loopPausa) return;
+    if (!_entContado) { _entContado = true; if (contarLoop('ent')) { _entClicado = true; return; } }
     var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
     for (var i = 0; i < bts.length; i++) if (/^\s*Entendi\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
     if (!bt) return;
