@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.27.0
+// @version      1.28.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -261,6 +261,16 @@
   chipTxt.addEventListener('click', function () { if (funcao === 'retirada' || modo === 'alternado') return; if (modoEscolha && painel.style.display === 'block') fecharPainel(); else abrirEscolha(); });
   chipX.addEventListener('click', function () { setShelf(''); if (modoEscolha) fecharPainel(); toast('Prateleira fixa removida'); });
   desenharChip();
+  // Na tela de bipagem do ML (/operations/scanner) o botao de digitar o codigo (teclado) fica no canto superior direito:
+  // o chip desce para nao cobrir. Nas outras telas fica no alto. Cartao e lista acompanham.
+  var _chipBase = 0;
+  function posicionarChip() {
+    var base = /^\/operations\/scanner/.test(location.pathname) ? 188 : 52;
+    _chipBase = base; chip.style.top = base + 'px';   // idempotente: tambem ajusta o cartao/lista quando eles passam a existir
+    if (typeof card !== 'undefined' && card && card.style) card.style.top = (base + 84) + 'px';
+    if (typeof lista !== 'undefined' && lista && lista.style) lista.style.top = (base + 78) + 'px';
+  }
+  posicionarChip(); setInterval(posicionarChip, 600);
   var elIn = painel.querySelector('#bpd-in');
   var elErr = painel.querySelector('#bpd-err');
   var elSel = painel.querySelector('#bpd-sel');
