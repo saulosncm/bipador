@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.11.0
+// @version      1.12.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -829,9 +829,65 @@
     } catch (e) { fim('#b3261e', 'Erro ao capturar as datas.', 7000); }
   }
 
+  // ---------- ENVIAR LISTA DE CODIGOS (antigo atalho ##q): le a lista inteira e envia so os codigos; o script do Google compara com a planilha e adiciona os que faltam ----------
+  var URL_LISTA_PADRAO = 'https://script.google.com/macros/s/AKfycbzuuXkBFFKQJg7nZbBma7iqk7MbYja0RIvJI_YG2_Y2DJ7xBzvftcgcHydD38hxgMMv/exec';
+  var urlLista = getV('urlLista', URL_LISTA_PADRAO);
+  var btnLista = document.createElement('div');
+  btnLista.textContent = '📥 Enviar lista';
+  btnLista.style.cssText = 'position:fixed;right:10px;bottom:66px;z-index:2147483645;background:#1864ab;color:#fff;font:700 13px system-ui,Arial,sans-serif;padding:9px 13px;border-radius:20px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;opacity:.92';
+  document.body.appendChild(btnLista);
+  btnLista.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); enviarLista(); });
+  setInterval(function () {
+    var ve = ativo && !_capRodando && /Estoque na sua ag[eê]ncia/i.test((document.body.innerText || '').slice(0, 600));
+    btnLista.style.display = ve ? 'block' : 'none';
+  }, 700);
+  function textoDaPagina() {   // igual a document.body.innerText, mas sem os paineis deste script (para nao contar codigos dos nossos avisos)
+    var minhas = [toasts, chip, lista, card, btnDatas, btnLista, document.getElementById('bpd-painel'), document.getElementById('bpd-captura')].filter(Boolean), ant = [];
+    minhas.forEach(function (e) { ant.push(e.style.display); e.style.display = 'none'; });
+    var t = document.body.innerText || '';
+    minhas.forEach(function (e, k) { e.style.display = ant[k]; });
+    return t;
+  }
+  async function enviarLista() {
+    if (_capRodando) return; _capRodando = true; btnLista.style.display = 'none'; btnDatas.style.display = 'none';
+    var esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var ids = new Set();
+    var candidatos = [document.scrollingElement, ...document.querySelectorAll('*')].filter(function (e) { return e && e.scrollHeight > e.clientHeight + 200; });
+    var area = candidatos.sort(function (a, b) { return (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight); })[0] || document.scrollingElement;
+    var painel = document.createElement('div');
+    painel.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;z-index:2147483647;background:#111;color:#fff;padding:14px;border-radius:12px;font-family:Arial;font-size:16px;text-align:center;box-shadow:0 4px 14px #0008;white-space:pre-line';
+    painel.id = 'bpd-captura'; painel.textContent = 'Lendo a lista...'; document.body.appendChild(painel);
+    var fim = function (cor, txt, ms) { painel.style.background = cor; painel.textContent = txt; _capRodando = false; setTimeout(function () { painel.remove(); }, ms); };
+    try {
+      var semNovos = 0, anterior = 0;
+      for (var t = 0; t < 120; t++) {
+        (textoDaPagina().match(/\b\d{11}\b/g) || []).forEach(function (id) { ids.add(id); });
+        painel.textContent = 'Lendo a lista...\n' + ids.size + ' pacotes encontrados';
+        if (ids.size === anterior) semNovos++; else { semNovos = 0; anterior = ids.size; }
+        area.scrollTop = area.scrollHeight; window.scrollTo(0, document.body.scrollHeight);
+        area.dispatchEvent(new Event('scroll', { bubbles: true })); await esperar(900);
+        if (semNovos >= 6) break;
+      }
+      if (ids.size === 0) { fim('#b3261e', 'Nenhum pacote encontrado.', 5000); return; }
+      painel.textContent = 'Enviando ' + ids.size + ' pacotes para a planilha...';
+      var corpo = JSON.stringify({ codigos: [...ids] });
+      var ok = function (resp) { fim('#188038', '✅ Lista enviada\n' + ids.size + ' pacotes encontrados' + (resp ? '\n' + resp : ''), resp ? 9000 : 5000); };
+      var erro = function (m) { fim('#b3261e', 'Erro ao enviar a lista.\n' + m, 7000); };
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({ method: 'POST', url: urlLista, data: corpo, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, timeout: 60000,
+          onload: function (r) { if (r.status >= 400) { erro('Erro ' + r.status); return; } var tx = String(r.responseText || '').trim(); ok(/^\{/.test(tx) ? 'Resposta: ' + tx.slice(0, 120) : ''); },
+          onerror: function () { erro('Sem conexao'); }, ontimeout: function () { erro('Tempo esgotado'); } });
+      } else {
+        fetch(urlLista, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo }).then(function () { ok(''); }).catch(function (e) { erro(String(e)); });
+      }
+    } catch (e) { fim('#b3261e', 'Erro ao ler a lista.', 7000); }
+  }
+
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Função: Armazenagem / Retirada', function () { trocarFuncao(); });
     GM_registerMenuCommand('Capturar datas do estoque agora', function () { capturarDatas(); });
+    GM_registerMenuCommand('Enviar lista de codigos do estoque agora', function () { enviarLista(); });
+    GM_registerMenuCommand('URL do script da lista de codigos', function () { var u = window.prompt('URL do script da lista (/exec):', urlLista); if (u && u.trim()) { urlLista = u.trim(); setV('urlLista', urlLista); } });
     GM_registerMenuCommand('URL do script de datas', function () { var u = window.prompt('URL do script de datas (/exec):', urlDatas); if (u && u.trim()) { urlDatas = u.trim(); setV('urlDatas', urlDatas); } });
     GM_registerMenuCommand('URL do script de consulta (retirada)', function () { var u = window.prompt('URL do script de consulta (/exec):', urlConsulta); if (u && u.trim()) { urlConsulta = u.trim(); setV('urlConsulta', urlConsulta); } });
     GM_registerMenuCommand('Modo: Fixa / Alternado', function () { trocarModo(); });
