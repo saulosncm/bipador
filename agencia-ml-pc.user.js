@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.30.0
+// @version      1.31.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -600,9 +600,9 @@
   setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
   // TELAS DE ALERTA DO ML.
-  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo; ~0,8 s depois o script clica em VOLTAR (seta do ML; senao, voltar do navegador). O alarme para assim que a tela sai. NAO clica em Continuar.
+  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo; ~0,8 s depois o script clica em CONTINUAR (1a vez). Se a PICK UP reaparecer em ate 5 s, clica em VOLTAR (seta do ML; senao, voltar do navegador). O alarme para assim que a tela sai.
   //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) e, depois de ~1,5 s, o script clica em Entendi sozinho; o aviso dura ate a tela sair.
-  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false;
+  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false, _pickContinuouEm = 0, _pickVoltar = false;
   function tomAlarme(forte) {
     try {
       _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -648,6 +648,7 @@
     var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
     if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
       _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false;
+      _pickVoltar = (est === 'pick' && _pickContinuouEm > 0 && Date.now() - _pickContinuouEm < 3000);   // PICK UP reapareceu logo depois do Continuar
     }
     if (est && !_alertaTimer) iniciarAlarme(est);
     if (est === 'dup' && !_dupClicado && Date.now() - _dupDesde >= 1500) {   // tela laranja: clica em Entendi sozinho (o aviso ja tocou)
@@ -655,10 +656,16 @@
       for (var i = 0; i < bts.length; i++) if (/^\s*(Entendi|Continuar)\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
       if (bt) { _dupClicado = true; try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }
     }
-    if (est === 'pick' && !_dupClicado && Date.now() - _dupDesde >= 800) {   // tela PICK UP: alarme + Voltar sozinho (o alarme para quando a tela sair)
-      _dupClicado = true; var vb = achaVoltar();
-      try { if (vb) vb.click(); else history.back(); } catch (e) {}
-      toast('↩ PICK UP: voltei (não continuei)', 'mov');
+    if (est === 'pick' && !_dupClicado && Date.now() - _dupDesde >= 800) {   // tela PICK UP: 1a vez clica em Continuar; se ela voltar logo (ate 3 s depois do Continuar), clica em Voltar
+      if (_pickVoltar) {
+        _dupClicado = true; _pickVoltar = false; _pickContinuouEm = 0; var vb = achaVoltar();
+        try { if (vb) vb.click(); else history.back(); } catch (e) {}
+        toast('↩ PICK UP voltou: cliquei em Voltar', 'mov');
+      } else {
+        var cbs = document.querySelectorAll('button,a,[role=button]'), cb = null;
+        for (var j = 0; j < cbs.length; j++) if (/^\s*Continuar\s*$/i.test(cbs[j].textContent || '')) { cb = cbs[j]; break; }
+        if (cb) { _dupClicado = true; _pickContinuouEm = Date.now(); try { cb.click(); } catch (e) {} toast('▶ PICK UP: cliquei em Continuar', 'mov'); }
+      }
     }
   }
   setInterval(verTelasAlerta, 300);
