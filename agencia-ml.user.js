@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.31.0
+// @version      2.32.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -600,7 +600,7 @@
   setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
   // TELAS DE ALERTA DO ML.
-  //  - "Voce esta recebendo pacotes de ... PICK UP": NAO tem clique automatico. Tela piscando em vermelho + som ALTO e fixo ate voce confirmar e a tela sair.
+  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo; ~0,8 s depois o script clica em VOLTAR (seta do ML; senao, voltar do navegador). O alarme para assim que a tela sai. NAO clica em Continuar.
   //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) e, depois de ~1,5 s, o script clica em Entendi sozinho; o aviso dura ate a tela sair.
   var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false;
   function tomAlarme(forte) {
@@ -633,6 +633,16 @@
     }
     (document.body || document.documentElement).appendChild(ov);
   }
+  function achaVoltar() {   // seta de voltar do cabecalho do ML (por rotulo; senao, o 1o botao so com icone no canto superior esquerdo)
+    var els = document.querySelectorAll('button,a,[role=button]'), melhor = null;
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i], rotulo = ((e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('data-testid') || '')).toLowerCase();
+      if (/voltar|back|anterior/.test(rotulo) && !/^\s*(continuar|entendi)\s*$/i.test(e.textContent || '')) return e;
+      var r = e.getBoundingClientRect();
+      if (!melhor && r.top >= 0 && r.top < 140 && r.left < 110 && r.width > 0 && r.width < 90 && r.height < 90 && e.querySelector('svg,img') && !(e.textContent || '').trim()) melhor = e;
+    }
+    return melhor;
+  }
   function verTelasAlerta() {
     var t = document.body ? (document.body.innerText || '') : '';
     var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
@@ -644,6 +654,11 @@
       var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
       for (var i = 0; i < bts.length; i++) if (/^\s*(Entendi|Continuar)\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
       if (bt) { _dupClicado = true; try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }
+    }
+    if (est === 'pick' && !_dupClicado && Date.now() - _dupDesde >= 800) {   // tela PICK UP: alarme + Voltar sozinho (o alarme para quando a tela sair)
+      _dupClicado = true; var vb = achaVoltar();
+      try { if (vb) vb.click(); else history.back(); } catch (e) {}
+      toast('↩ PICK UP: voltei (não continuei)', 'mov');
     }
   }
   setInterval(verTelasAlerta, 300);
