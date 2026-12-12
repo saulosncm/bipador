@@ -30,7 +30,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.8.1 | `a01c85d` | Retirar envia o operador para a coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a01c85d/agencia-ml.user.js) |
 | 2.9 | `672122d` | RETIRAR só no fim da entrega; ignora código curto; sem avisos de diagnóstico na Retirada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/672122d/agencia-ml.user.js) |
 | 2.10 | `740bdbb` | Lista dos últimos pacotes (📋); remove digitar prateleira manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/740bdbb/agencia-ml.user.js) |
-| 2.11 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml.user.js) |
+| 2.11 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada  | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml.user.js) |
+| 2.12 | `1dedd07` | Retirada: guarda o código do QR do cliente (ex.: LONA.946191) e lista as retiradas não finalizadas no 📋 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -45,7 +46,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.6.1 | `a01c85d` | Retirar envia o operador para a coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a01c85d/agencia-ml-pc.user.js) |
 | 1.7 | `672122d` | RETIRAR só no fim da entrega; ignora código curto | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/672122d/agencia-ml-pc.user.js) |
 | 1.8 | `740bdbb` | Lista dos últimos pacotes (📋); remove digitar prateleira manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/740bdbb/agencia-ml-pc.user.js) |
-| 1.9 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml-pc.user.js) |
+| 1.9 | `bec58d2` | Leitor externo do ML: liga em Armazenar, desliga em Retirada  | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/bec58d2/agencia-ml-pc.user.js) |
+| 1.10 | `1dedd07` | Retirada: guarda o código do QR do cliente e lista as retiradas não finalizadas no 📋 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/1dedd07/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
