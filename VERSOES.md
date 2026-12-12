@@ -43,7 +43,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.21 | `6c08d33` | Botão RETIRAR mostra "QR do cliente a gravar: …" (ou avisa que não achou); liga o QR ao pacote com mais folga (30 min) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6c08d33/agencia-ml.user.js) |
 | 2.22 | `46eb811` | Retirada AUTOMÁTICA: ao aparecer "Você entregou o pacote" grava *Retirado, data/hora e QR do cliente (sem tocar em nada). Menu do Tampermonkey volta ao botão manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/46eb811/agencia-ml.user.js) |
 | 2.23 | `6f6b550` | Várias abas na Retirada (um cliente, vários pacotes): as abas compartilham o QR do cliente; mesmo QR lido de novo para outro pacote vale; aba que não leu o QR usa o do mesmo cliente (até 10 min) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6f6b550/agencia-ml.user.js) |
-| 2.24 | `d761fbc` | QR do cliente vai para a coluna H assim que o pacote é identificado (vínculo exato; tenta de novo se falhar); a retirada final continua gravando o QR. Requer Apps Script v10 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d761fbc/agencia-ml.user.js) |
+| 2.24 | `d761fbc` | QR do cliente vai para a coluna H assim que o pacote é identificado (vínculo exato; tenta de novo se falhar); a retirada final continua gravando o QR. Requer Apps Script v10 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d761fbc/agencia-ml.user.js) |
+| 2.25 | `3032ed4` | 3 botões de modo no chip: 🧑 Retirada, 📍 Armazenar fixa (usa a tela do ML, como antes) e ✍ Manual (leitor externo: bipa o pacote e depois a prateleira, sem usar a tela do ML; o ML não recebe as teclas) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3032ed4/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -71,7 +72,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.19 | `6c08d33` | Igual ao celular 2.21 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6c08d33/agencia-ml-pc.user.js) |
 | 1.20 | `46eb811` | Igual ao celular 2.22 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/46eb811/agencia-ml-pc.user.js) |
 | 1.21 | `6f6b550` | Igual ao celular 2.23 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6f6b550/agencia-ml-pc.user.js) |
-| 1.22 | `d761fbc` | Igual ao celular 2.24 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d761fbc/agencia-ml-pc.user.js) |
+| 1.22 | `d761fbc` | Igual ao celular 2.24 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d761fbc/agencia-ml-pc.user.js) |
+| 1.23 | `3032ed4` | Igual ao celular 2.25 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3032ed4/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
