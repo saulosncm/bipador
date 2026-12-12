@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.16.0
+// @version      2.17.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -216,7 +216,18 @@
     if (funcao === 'retirada') { chipM.style.display = 'none'; chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
     else chipM.style.display = 'inline';
   }
-  chipFn.addEventListener('click', function () { trocarFuncao(); });
+  // endereco da tela de bipagem: guarda o real quando voce abre a tela; se ainda nao tiver, usa o padrao
+  function lembrarScanner() { try { if (/^\/operations\/scanner/.test(location.pathname)) setV('urlScanner', location.pathname + location.search); } catch (e) {} }
+  lembrarScanner(); setInterval(lembrarScanner, 1500);
+  function irParaBipagem() {
+    if (/^\/operations\/scanner/.test(location.pathname)) return;   // ja esta na bipagem
+    var quer = funcao === 'armazenagem' ? 'true' : 'false', alvo = '';
+    try { alvo = String(getV('urlScanner', '') || ''); } catch (e) {}
+    if (!/^\/operations\/scanner/.test(alvo)) alvo = '/operations/scanner?external_device=' + quer;
+    else if (/([?&]external_device=)(true|false)/.test(alvo)) alvo = alvo.replace(/([?&]external_device=)(true|false)/, '$1' + quer);
+    setTimeout(function () { location.href = location.origin + alvo; }, 250);
+  }
+  chipFn.addEventListener('click', function () { trocarFuncao(); irParaBipagem(); });
   chipF.addEventListener('click', function () { reenviarFila(true); });
   function trocarModo() {
     modo = modo === 'fixa' ? 'alternado' : 'fixa'; setV('modo', modo);
@@ -762,11 +773,11 @@
   var confirmarVer = getV('confirmarVer', true) !== false, _verRodando = false;
   var btnVer = document.createElement('div');
   btnVer.textContent = '📥 Verificação de pacote sem prateleira';
-  btnVer.style.cssText = 'position:fixed;right:10px;bottom:16px;z-index:2147483645;max-width:250px;text-align:center;background:#1864ab;color:#fff;font:700 13px system-ui,Arial,sans-serif;padding:10px 14px;border-radius:20px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;opacity:.94';
+  btnVer.style.cssText = 'position:fixed;right:10px;bottom:96px;z-index:2147483645;max-width:250px;text-align:center;background:#1864ab;color:#fff;font:700 13px system-ui,Arial,sans-serif;padding:10px 14px;border-radius:20px;box-shadow:0 3px 12px rgba(0,0,0,.4);display:none;opacity:.94';
   document.body.appendChild(btnVer);
   btnVer.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); verificacaoSemPrateleira(); });
   setInterval(function () {
-    var ve = ativo && !_verRodando && /Estoque na sua ag[eê]ncia/i.test((document.body.innerText || '').slice(0, 600));
+    var ve = ativo && !_verRodando && /^\/reports\/stock\/v2/.test(location.pathname);   // so na tela de estoque (reports/stock/v2)
     btnVer.style.display = ve ? 'block' : 'none';
   }, 700);
   function minhasUI() { return [toasts, chip, lista, card, btnVer, document.getElementById('bpd-painel'), document.getElementById('bpd-captura')].filter(Boolean); }
