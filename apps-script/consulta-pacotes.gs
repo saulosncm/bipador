@@ -5,7 +5,7 @@
  *  ?retirar=COD&op=NOME[&cliente=ABCD.123456] -> marca como retirado: A = "*Retirado", E = data/hora agora e acrescenta "Retirado — data (op)" na coluna H (so se A estiver vazia)
  *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa A e E e tira a ultima linha "Retirado" de H, so se A for "*Retirado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
- * Nunca apaga linhas e nunca mexe em outras colunas.
+ * Unica exclusao: na verificacao (POST verificar), a linha SEM prateleira e SEM status que saiu da lista do ML e removida. Linhas com prateleira ou status nunca sao tocadas.
  */
 const SHEET_ID = '1XZgj3q49fk8fq6MS2dsBKo-9i81dP03uMW_m40Nd6D8';
 const NOME_ABA = 'Histórico';
@@ -17,7 +17,6 @@ const COL_MOVIMENTACOES = 8;  // H: historico de movimentacoes (uma linha por ev
 const TXT_RETIRADO = '*Retirado';
 const TZ = 'America/Sao_Paulo';
 const COL_DATA = 4;          // D
-const PRAT_PRE_TRIAGEM = '(L2) Pré Triagem';
 const RE_COD = /^\d{11}$/;
 const RE_DATA = /^\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/;
 
@@ -172,6 +171,7 @@ function _verificar(d, abaTeste) {
 
     const add = function (h, txt) { return h && h.trim() ? h.replace(/\s+$/, '') + '\n' + txt : txt; };
     let atualizados = 0, saiu = 0, novos = [];
+    const remover = [];   // linhas (sem prateleira e sem status) que sairam da lista do ML: serao removidas da planilha
 
     // 1) ja na planilha, sem prateleira, ainda na lista do ML
     semPrat.forEach(function (x) {
@@ -182,14 +182,28 @@ function _verificar(d, abaTeste) {
         if (gravar) aba.getRange(x.r, COL_MOVIMENTACOES).setValue(h);
         atualizados++;
       } else {
-        // 2) saiu da lista do ML: mantem tudo, marca Pre Triagem para nao aparecer sem prateleira
-        if (gravar) {
-          aba.getRange(x.r, COL_MOVIMENTACOES).setValue(add(x.h, 'Saiu da lista do ML em ' + agoraTxt));
-          aba.getRange(x.r, COL_PRATELEIRA).setValue(PRAT_PRE_TRIAGEM);
-        }
+        // 2) saiu da lista do ML: a linha e removida da planilha (so linhas sem prateleira e sem status chegam aqui)
+        remover.push(x);
         saiu++;
       }
     });
+
+    // remove de baixo para cima (para nao deslocar as outras linhas); confere o codigo na linha antes de apagar
+    if (gravar && remover.length) {
+      const rs = remover.slice().sort(function (a, b) { return b.r - a.r; });
+      let i = 0;
+      while (i < rs.length) {
+        let j = i;   // junta linhas seguidas em um unico apagar
+        while (j + 1 < rs.length && rs[j + 1].r === rs[j].r - 1) j++;
+        const ok = rs.slice(i, j + 1).every(function (x) {
+          return String(aba.getRange(x.r, COL_PACOTE).getValue() || '').trim() === x.cod
+            && !String(aba.getRange(x.r, COL_STATUS).getValue() || '').trim()
+            && !String(aba.getRange(x.r, COL_PRATELEIRA).getValue() || '').trim();
+        });
+        if (ok) aba.deleteRows(rs[j].r, j - i + 1);
+        i = j + 1;
+      }
+    }
 
     // 3) pacote novo (sem nenhuma linha): cria no fim
     mapa.forEach(function (data, cod) { if (!existentes.has(cod)) novos.push(cod); });
@@ -215,11 +229,12 @@ function _testeVerificacao() {
   t = ss.insertSheet('_teste_verificacao');
   try {
     t.getRange(1, 1, 1, 9).setValues([['Status', 'Númeração', 'Prat', 'Data', 'Retirada', 'Venc', 'Op', 'Mov', 'Nome']]);
-    t.getRange(2, 2, 6, 1).setNumberFormat('@');
-    t.getRange(2, 1, 6, 9).setValues([
+    t.getRange(2, 2, 7, 1).setNumberFormat('@');
+    t.getRange(2, 1, 7, 9).setValues([
       ['', '11111111111', '(L2) Prat 36', '', '', '', '', '', ''],
       ['', '48000000001', '', '', '', '', '', 'Armazenado antes', ''],
       ['', '48000000002', '', '', '', '', '', 'Historico antigo', ''],
+      ['', '48000000007', '', '', '', '', '', 'Outro que saiu', ''],
       ['', '48000000003', '(L2) Prat 5', '', '', '', '', '', ''],
       ['*Retirado', '48000000004', '', '', '', '', '', 'Retirado — x', ''],
       ['', '48000000005', '', '', '', '', '', 'Pacote deu entrada 11/12/2026 às 16:56', '']
@@ -231,8 +246,7 @@ function _testeVerificacao() {
     Logger.log('RESULTADO: ' + JSON.stringify(r));
     t.getRange(1, 1, t.getLastRow(), 9).getValues().forEach(function (l, i) { Logger.log('L' + (i + 1) + ': ' + JSON.stringify(l)); });
     const r2 = JSON.parse(_verificar({ verificar: true, pacotes: pk }, t).getContent());
-    Logger.log('2a VEZ: ' + JSON.stringify(r2) + ' | H L3=' + JSON.stringify(t.getRange(3, 8).getValue()));
-    Logger.log('D da linha nova (formato): ' + t.getRange(8, 4).getNumberFormat() + ' | B: ' + t.getRange(8, 2).getNumberFormat());
+    Logger.log('2a VEZ: ' + JSON.stringify(r2) + ' | H L3=' + JSON.stringify(t.getRange(3, 8).getValue()) + ' | linhas=' + t.getLastRow());
   } finally { ss.deleteSheet(t); }
 }
 

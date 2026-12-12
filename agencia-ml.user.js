@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.17.0
+// @version      2.18.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -769,7 +769,7 @@
   // ---------- VERIFICACAO DE PACOTE SEM PRATELEIRA (tela "Estoque na sua agencia") ----------
   // Le a lista inteira do ML (codigos + data de entrada de cada linha) e manda para o script de consulta/retirada (urlConsulta),
   // que NUNCA apaga linhas: pacote novo entra na planilha; pacote sem prateleira ganha uma linha em H (historico mantido);
-  // pacote sem prateleira que saiu da lista vai para (L2) Pre Triagem. Por padrao mostra um resumo e so grava quando voce confirma.
+  // pacote sem prateleira que saiu da lista do ML e REMOVIDO da planilha (linhas com prateleira ou status nunca sao tocadas). Por padrao mostra um resumo e so grava quando voce confirma.
   var confirmarVer = getV('confirmarVer', true) !== false, _verRodando = false;
   var btnVer = document.createElement('div');
   btnVer.textContent = '📥 Verificação de pacote sem prateleira';
@@ -863,11 +863,11 @@
       postJson(urlConsulta, { verificar: true, forcar: !!forcar, pacotes: pacotes }, function (err, j) {
         if (err || !j || !j.ok) { fim('#b3261e', 'Erro na verificação.\n' + (err || (j && j.erro) || 'sem resposta'), 9000); return; }
         if (j.precisaConfirmar) { aviso(pacotes, j); return; }
-        fim('#188038', '✅ Verificação gravada\n' + j.novos + ' novos · ' + j.atualizados + ' sem prateleira atualizados\n' + j.saiu + ' foram para Pré Triagem', 10000);
+        fim('#188038', '✅ Verificação gravada\n' + j.novos + ' novos · ' + j.atualizados + ' sem prateleira atualizados\n' + j.saiu + ' removidos da planilha (saíram da lista)', 10000);
       });
     };
     var aviso = function (pacotes, j) {
-      mostrar('#b3261e', '⚠ Atenção: ' + j.sairiam + ' de ' + j.semPrateleira + ' pacotes sem prateleira da planilha NÃO apareceram na lista do ML (' + j.recebidos + ' lidos).\nA lista pode estar incompleta. Se gravar, esses pacotes irão para Pré Triagem.',
+      mostrar('#b3261e', '⚠ Atenção: ' + j.sairiam + ' de ' + j.semPrateleira + ' pacotes sem prateleira da planilha NÃO apareceram na lista do ML (' + j.recebidos + ' lidos).\nA lista pode estar incompleta. Se gravar, esses pacotes serão REMOVIDOS da planilha.',
         [{ t: 'Gravar mesmo assim', bg: '#fff', cor: '#b3261e', f: function () { gravar(pacotes, true); } }, cancelar]);
     };
     try {
@@ -880,7 +880,7 @@
       postJson(urlConsulta, { verificar: true, simular: true, pacotes: pacotes }, function (err, j) {
         if (err || !j || !j.ok) { fim('#b3261e', 'Erro na verificação.\n' + (err || (j && j.erro) || 'sem resposta'), 9000); return; }
         if (j.precisaConfirmar) { aviso(pacotes, j); return; }
-        mostrar('#1864ab', 'Verificação · ' + pacotes.length + ' pacotes na lista (' + comData + ' com data)\n' + j.novos + ' novos na planilha\n' + j.atualizados + ' sem prateleira (registro em H)\n' + j.saiu + ' saíram da lista → Pré Triagem\n' + j.comPrateleira + ' já com prateleira (não mexo)',
+        mostrar('#1864ab', 'Verificação · ' + pacotes.length + ' pacotes na lista (' + comData + ' com data)\n' + j.novos + ' novos na planilha\n' + j.atualizados + ' sem prateleira (registro em H)\n' + j.saiu + ' saíram da lista → serão REMOVIDAS da planilha\n' + j.comPrateleira + ' já com prateleira (não mexo)',
           [{ t: '✅ Gravar na planilha', bg: '#fff', cor: '#1864ab', f: function () { gravar(pacotes, false); } }, cancelar]);
       });
     } catch (e) { fim('#b3261e', 'Erro ao ler a lista.', 7000); }
