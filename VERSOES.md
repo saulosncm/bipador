@@ -38,7 +38,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.16 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H ("· QR cliente LONA.946191"), quando foi lido | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml.user.js) |
 | 2.17 | `d749377` | Botão de verificação sobe (não cobre o botão do QR) e só aparece em reports/stock/v2; tocar em Retirada/Armazenar abre a tela de bipagem | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml.user.js) |
 | 2.18 | `2de2459` | Verificação: pacote sem prateleira que saiu da lista do ML é REMOVIDO da planilha (não vai mais para Pré Triagem) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2de2459/agencia-ml.user.js) |
-| 2.19 | `c087bce` | Mostra a versão na tela do ML: aviso ao abrir a página e no cabeçalho do 📋 (a partir de agora toda versão nova mostra o próprio número) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c087bce/agencia-ml.user.js) |
+| 2.19 | `c087bce` | Mostra a versão na tela do ML: aviso ao abrir a página e no cabeçalho do 📋 (a partir de agora toda versão nova mostra o próprio número) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c087bce/agencia-ml.user.js) |
+| 2.20 | `a2ccaaa` | A versão vira uma etiqueta pequena fixa ("v2.20.0") no canto superior esquerdo, sem aviso grande e sem cobrir botões (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a2ccaaa/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -61,7 +62,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.14 | `ee69ac7` | RETIRAR grava também o código do QR do cliente na coluna H | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/ee69ac7/agencia-ml-pc.user.js) |
 | 1.15 | `d749377` | Igual ao celular 2.17 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d749377/agencia-ml-pc.user.js) |
 | 1.16 | `2de2459` | Igual ao celular 2.18 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2de2459/agencia-ml-pc.user.js) |
-| 1.17 | `c087bce` | Igual ao celular 2.19 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c087bce/agencia-ml-pc.user.js) |
+| 1.17 | `c087bce` | Igual ao celular 2.19 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c087bce/agencia-ml-pc.user.js) |
+| 1.18 | `a2ccaaa` | Igual ao celular 2.20 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a2ccaaa/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
