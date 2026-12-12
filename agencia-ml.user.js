@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.30.0
+// @version      2.31.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -599,33 +599,9 @@
   setTimeout(function () { checarContador(); if (_ultN === null) _ultN = 0; }, 1500);
   setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
-  // LOOP do ML: as telas "PICK UP / Continuar" e "Voce ja escaneou este pacote" ficam se alternando sem parar. Quando isso acontece
-  // (PICK UP e laranja ALTERNANDO: 3 telas seguidas em ate 6 s) o script para de tocar nelas e clica em VOLTAR (seta do cabecalho do ML; senao, voltar do navegador).
-  var _loopEv = [], _loopPausa = 0;
-  function achaVoltar() {
-    var els = document.querySelectorAll('button,a,[role=button]'), melhor = null;
-    for (var i = 0; i < els.length; i++) {
-      var e = els[i], rotulo = ((e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('data-testid') || '')).toLowerCase();
-      if (/voltar|back|anterior/.test(rotulo) && !/^\s*(continuar|entendi)\s*$/i.test(e.textContent || '')) return e;
-      var r = e.getBoundingClientRect();
-      if (!melhor && r.top >= 0 && r.top < 140 && r.left < 110 && r.width > 0 && r.width < 90 && r.height < 90 && e.querySelector('svg,img') && !(e.textContent || '').trim()) melhor = e;
-    }
-    return melhor;
-  }
-  function contarLoop(tipo) {   // true = loop detectado e Voltar clicado (quem chamou nao deve tocar na tela)
-    var agora = Date.now(); _loopEv = _loopEv.filter(function (x) { return agora - x.t < 6000; }); _loopEv.push({ t: agora, k: tipo });
-    var n = _loopEv.length;
-    if (n < 3 || _loopEv[n - 1].k === _loopEv[n - 2].k || _loopEv[n - 2].k === _loopEv[n - 3].k) return false;   // precisa alternar: PICK UP, laranja, PICK UP (ou o inverso)
-    _loopEv = []; _loopPausa = agora + 6000;
-    var b = achaVoltar();
-    try { if (b) b.click(); else history.back(); } catch (e) {}
-    beep('warn'); toast('↩ ML travou (tela repetindo): cliquei em Voltar', 'mov');
-    return true;
-  }
   // TELAS DE ALERTA DO ML.
   //  - "Voce esta recebendo pacotes de ... PICK UP": NAO tem clique automatico. Tela piscando em vermelho + som ALTO e fixo ate voce confirmar e a tela sair.
   //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) e, depois de ~1,5 s, o script clica em Entendi sozinho; o aviso dura ate a tela sair.
-  // Se as 2 telas ficarem alternando (loop), clica em Voltar.
   var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false;
   function tomAlarme(forte) {
     try {
@@ -662,10 +638,9 @@
     var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
     if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
       _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false;
-      if (est && contarLoop(est === 'pick' ? 'cont' : 'ent')) return;   // loop: ja clicou em Voltar
     }
-    if (est && !_alertaTimer && Date.now() >= _loopPausa) iniciarAlarme(est);
-    if (est === 'dup' && !_dupClicado && Date.now() >= _loopPausa && Date.now() - _dupDesde >= 1500) {   // tela laranja: clica em Entendi sozinho (o aviso ja tocou)
+    if (est && !_alertaTimer) iniciarAlarme(est);
+    if (est === 'dup' && !_dupClicado && Date.now() - _dupDesde >= 1500) {   // tela laranja: clica em Entendi sozinho (o aviso ja tocou)
       var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
       for (var i = 0; i < bts.length; i++) if (/^\s*(Entendi|Continuar)\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
       if (bt) { _dupClicado = true; try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }
