@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.9.0
+// @version      1.10.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -67,6 +67,52 @@
   function salvarHist() { try { if (HIST.length > 40) HIST = HIST.slice(-40); setV('hist', HIST); } catch (e) {} if (typeof lista !== 'undefined' && lista.style.display === 'block') desenharLista(); }
   function addHist(o) { o.t = Date.now(); HIST.push(o); salvarHist(); }
   function setHist(id, ch) { for (var i = HIST.length - 1; i >= 0; i--) if (HIST[i].id === id) { for (var k in ch) HIST[i][k] = ch[k]; break; } salvarHist(); }
+  // QR DO CLIENTE (so na Retirada): guarda o codigo lido (ex.: LONA.946191) para saber quais retiradas ficaram sem finalizar no ML.
+  var RE_CLIENTE = /(?:^|[^A-Za-z0-9])([A-Z]{3,6}\.\d{4,8})(?![A-Za-z0-9])/;
+  var RETS = (function () { var r = getV('rets', []); return Array.isArray(r) ? r : []; })();   // {q,t,pk,pr,st:'aberta'|'ok'|'recusada'|'dispensada',f}
+  var RAWS = (function () { var r = getV('raws', []); return Array.isArray(r) ? r : []; })();   // ultimas leituras da camera que NAO casaram (diagnostico)
+  var REQS = [];   // ultimas chamadas de rede do ML na Retirada (so na memoria, diagnostico)
+  var _qAtual = '', _qAtualTs = 0;
+  function abertas() { return RETS.filter(function (r) { return r.st === 'aberta'; }); }
+  function desenharBadge() {
+    if (typeof chipL === 'undefined' || !chipL || !chipL.style) return;
+    var n = abertas().length;
+    chipL.textContent = n ? '📋 ' + n : '📋';
+    chipL.style.background = n ? '#e8590c' : 'transparent'; chipL.style.borderRadius = '10px'; chipL.style.padding = n ? '0 7px' : '0 4px';
+  }
+  function salvarRets() {
+    try { var lim = Date.now() - 7 * 86400000; RETS = RETS.filter(function (r) { return r.t > lim; }); if (RETS.length > 80) RETS = RETS.slice(-80); setV('rets', RETS); } catch (e) {}
+    desenharBadge(); if (typeof lista !== 'undefined' && lista.style.display === 'block') desenharLista();
+  }
+  function regCliente(txt, fonte) {
+    if (funcao !== 'retirada' || !ativo) return false;
+    var m = String(txt || '').match(RE_CLIENTE); if (!m) return false;
+    var q = m[1], agora = Date.now();
+    _qAtual = q; _qAtualTs = agora;
+    for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].q === q && agora - RETS[i].t < 30 * 60 * 1000) return true;   // mesma leitura repetida
+    RETS.push({ q: q, t: agora, st: 'aberta', f: fonte }); salvarRets();
+    toast('📥 QR do cliente guardado: ' + q, 'mov');
+    return true;
+  }
+  function rawLog(txt) {
+    if (funcao !== 'retirada') return; txt = String(txt || '').slice(0, 80);
+    if (!txt || /^\d{11}$/.test(txt) || RAWS[RAWS.length - 1] === txt) return;
+    RAWS.push(txt); if (RAWS.length > 8) RAWS = RAWS.slice(-8); setV('raws', RAWS);
+  }
+  function vincularRet(pk, pr) {   // liga o pacote (11 digitos) a leitura do QR do cliente mais recente ainda sem pacote
+    var agora = Date.now();
+    for (var i = RETS.length - 1; i >= 0; i--) { var r = RETS[i];
+      if (r.st === 'aberta' && (r.pk === pk || (!r.pk && agora - r.t < 5 * 60 * 1000))) { r.pk = pk; if (pr) r.pr = pr; salvarRets(); return; } }
+  }
+  function fecharRet(st) {   // a entrega terminou (ou o comprador recusou): tira da lista de abertas
+    if (funcao !== 'retirada' || !RETS.length) return;
+    var agora = Date.now(), ab = abertas(), alvo = [];
+    if (_qAtual && agora - _qAtualTs < 15 * 60 * 1000) alvo = ab.filter(function (r) { return r.q === _qAtual; });
+    if (!alvo.length && typeof _ultInfo !== 'undefined' && _ultInfo) alvo = ab.filter(function (r) { return r.pk === _ultInfo.cod; });
+    if (!alvo.length) { var u = ab[ab.length - 1]; if (u && agora - u.t < 10 * 60 * 1000) alvo = [u]; }
+    if (!alvo.length) return;
+    alvo.forEach(function (r) { r.st = st; r.tf = agora; }); salvarRets();
+  }
   var FILA = (function () { var f = getV('fila', []); return Array.isArray(f) ? f : []; })();   // envios ainda nao confirmados (guardados no aparelho)
 
   // ---------- som ----------
@@ -128,6 +174,19 @@
   document.body.appendChild(lista);
   function desenharLista() {
     var h = '<div style="position:sticky;top:0;background:#2d3277;color:#fff;padding:9px 12px;font-weight:700;display:flex;justify-content:space-between;border-radius:12px 12px 0 0"><span>📋 Últimos pacotes</span><span id="bpd-lx" style="padding:0 6px">✕</span></div>';
+    var ab = abertas();
+    if (ab.length || funcao === 'retirada') {
+      h += '<div style="padding:7px 12px;background:#fff4e6;color:#a84300;font-weight:700">⚠ Retiradas não finalizadas (' + ab.length + ')</div>';
+      if (!ab.length) h += '<div style="padding:8px 12px;color:#666">Nenhuma. Quando você ler o QR do cliente e não finalizar, ele aparece aqui.</div>';
+      for (var k = ab.length - 1; k >= 0; k--) {
+        var r = ab[k], dr = new Date(r.t), hr = ('0' + dr.getHours()).slice(-2) + ':' + ('0' + dr.getMinutes()).slice(-2) + ' ' + ('0' + dr.getDate()).slice(-2) + '/' + ('0' + (dr.getMonth() + 1)).slice(-2);
+        h += '<div style="padding:7px 12px;border-top:1px solid #eee;display:flex;justify-content:space-between;gap:8px"><span><b>' + r.q + '</b><br><span style="color:#555">' + (r.pk ? 'pacote ' + r.pk : 'pacote ?') + (r.pr ? ' · ' + r.pr : '') + '</span></span><span style="text-align:right;white-space:nowrap"><span style="color:#888">' + hr + '</span><br><span data-rq="' + r.t + '" style="color:#2b8a3e;font-weight:700;padding:4px 0;display:inline-block">✓ resolvido</span></span></div>';
+      }
+      if (funcao === 'retirada' && (RAWS.length || REQS.length)) {
+        h += '<div style="padding:6px 12px;background:#f1f3f5;color:#555;font-size:11px;border-top:1px solid #eee"><b>Diagnóstico</b>' + (RAWS.length ? '<br>Leituras da câmera: ' + RAWS.slice(-5).join(' | ').replace(/</g, '&lt;') : '') + (REQS.length ? '<br>Chamadas: ' + REQS.slice(-5).join(' | ').replace(/</g, '&lt;') : '') + '</div>';
+      }
+      h += '<div style="padding:7px 12px;background:#e7f5ff;color:#1864ab;font-weight:700;border-top:1px solid #eee">Últimos pacotes</div>';
+    }
     if (!HIST.length) h += '<div style="padding:14px;color:#666">Nenhum pacote ainda.</div>';
     for (var i = HIST.length - 1; i >= 0; i--) {
       var e = HIST[i], d = new Date(e.t), hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -137,7 +196,12 @@
     lista.innerHTML = h;
     var lx = lista.querySelector('#bpd-lx'); if (lx) lx.onclick = function () { lista.style.display = 'none'; };
   }
-  chipL.addEventListener('click', function () { if (lista.style.display === 'block') lista.style.display = 'none'; else { desenharLista(); lista.style.display = 'block'; } });
+  lista.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-rq]') : null; if (!b) return;
+    var t = +b.getAttribute('data-rq');
+    RETS.forEach(function (r) { if (r.t === t && r.st === 'aberta') { r.st = 'dispensada'; r.tf = Date.now(); } }); salvarRets();
+  });
+  chipL.addEventListener('click', function () { if (lista.style.display === 'block') lista.style.display = 'none'; else { card.style.display = 'none'; desenharLista(); lista.style.display = 'block'; } });
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
   function desenharChip() {
     chipM.textContent = modo === 'fixa' ? '🔁 Fixa' : '🔁 Alternado';
@@ -344,6 +408,7 @@
         setShelf(pr0); beep('ok'); toast('📍 Prateleira fixa: ' + pr0);
         return;
       }
+      if (funcao === 'retirada' && regCliente(cod, 'leitor')) return;
       if (RE_PACOTE.test(cod)) setTimeout(function () { onCodigo(cod, 'teclado'); }, ATRASO_PAINEL_MS);
       return;
     }
@@ -360,6 +425,7 @@
   function onCodigo(cod, fonte) {
     cod = String(cod || '').trim();
     if (!ativo || !cod) return;
+    if (funcao === 'retirada') { if (regCliente(cod, fonte)) return; if (fonte === 'camera') rawLog(cod); }
     var agora = Date.now();
     var chave = cod + '|' + shelfAtual;
     if (chave === ultimoCod && agora - ultimoCodTs < 5000) return;   // camera repete a mesma leitura
@@ -379,6 +445,7 @@
   }
   window.addEventListener('bpd-rede', function (e) {
     var d = {}; try { d = JSON.parse(e.detail); } catch (x) {}
+    if (funcao === 'retirada') { if (d.q) regCliente(d.q, 'rede'); if (d.u && REQS[REQS.length - 1] !== d.u) { REQS.push(d.u); if (REQS.length > 12) REQS.shift(); } }
     if (d.c && document.querySelector('video')) onCodigo(d.c, 'rede');
   });
   window.addEventListener('bpd-codigo', function (e) { onCodigo(e.detail, 'camera'); });
@@ -412,7 +479,8 @@
           if (/melidata|metrics|analytics|\.(js|css|png|svg|woff2?)(\?|$)/i.test(url)) return;
           var txt = url.split('?')[0] + ' ' + (typeof body === 'string' ? body : '');
           var m = txt.match(/(?:^|\D)(\d{11})(?!\d)/);
-          window.dispatchEvent(new CustomEvent('bpd-rede', { detail: JSON.stringify({ u: url.split('?')[0].slice(-70), c: m ? m[1] : '' }) }));
+          var q = (url + ' ' + (typeof body === 'string' ? body : '')).match(/(?:^|[^A-Za-z0-9])([A-Z]{3,6}\.\d{4,8})(?![A-Za-z0-9])/);
+          window.dispatchEvent(new CustomEvent('bpd-rede', { detail: JSON.stringify({ u: url.split('?')[0].slice(-70), c: m ? m[1] : '', q: q ? q[1] : '' }) }));
         } catch (e) {}
       }
       var f = window.fetch; if (f) window.fetch = function (a, o) { acha(a, o && o.body); return f.apply(this, arguments); };
@@ -511,7 +579,7 @@
     if (!/Identifique o pacote|Busca este pacote/i.test(t)) { _identCod = ''; return; }
     var m = t.match(/(?:^|\D)(\d{11})(?!\d)/);
     if (!m || m[1] === _identCod) return;
-    _identCod = m[1]; _ultCons = m[1]; _ultConsTs = Date.now();
+    _identCod = m[1]; _ultCons = m[1]; _ultConsTs = Date.now(); vincularRet(m[1]);
     consultar(m[1]);
   }
   setInterval(verTelaIdentifique, 400);
@@ -559,7 +627,7 @@
       var prat = j.prateleira || 'SEM PRATELEIRA';
       if (j.status === '*Retirado') { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : '') + ' · pacote ' + cod, prat, 'toque para fechar'); return; }
       if (j.status) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha: ' + j.status + ' · toque para fechar'); return; }
-      _ultInfo = { cod: cod, prat: prat, ts: Date.now() }; _btnCod = '';
+      _ultInfo = { cod: cod, prat: prat, ts: Date.now() }; _btnCod = ''; vincularRet(cod, prat);
       if (!j.prateleira) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod, 'SEM PRATELEIRA', 'esta na planilha, mas sem prateleira cadastrada · toque para fechar'); return; }
       beep('ok'); mostrarCard('#2b8a3e', '📍 Pacote ' + cod + ' está em', prat, 'toque para fechar');
     });
@@ -603,11 +671,12 @@
   document.addEventListener('click', function (e) {
     if (funcao !== 'retirada') return;
     var el = e.target && e.target.closest ? e.target.closest('button,a,[role=button]') : null;
-    if (el && /^\s*(J[aá] o entreguei|Entregar pacote)\s*$/i.test(el.textContent || '')) setTimeout(mostrarBotaoRetirar, 150);
+    if (el && /^\s*(J[aá] o entreguei|Entregar pacote)\s*$/i.test(el.textContent || '')) { fecharRet('ok'); setTimeout(mostrarBotaoRetirar, 150); }
+    else if (el && /n[aã]o aceitou/i.test(el.textContent || '')) fecharRet('recusada');
   }, true);
   setInterval(function () {
     if (funcao !== 'retirada') return;
-    if (/Voc[eê] entregou (o|esse) pacote/i.test(document.body.innerText || '')) mostrarBotaoRetirar();
+    if (/Voc[eê] entregou (o|esse) pacote/i.test(document.body.innerText || '')) { fecharRet('ok'); mostrarBotaoRetirar(); }
   }, 500);
   // LEITOR EXTERNO do ML: Armazenar -> deixa LIGADO (leitor); Retirada -> deixa DESLIGADO (camera).
   // Ajusta uma vez cada vez que o interruptor aparece (nao briga se voce mexer na mao) e quando troca a funcao.
@@ -670,6 +739,11 @@
     toast(funcao === 'retirada' ? 'Função RETIRADA: bipe o pacote para ver a prateleira' : 'Função ARMAZENAGEM: bipe o pacote para guardar');
     if (funcao === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
   }
+  desenharBadge();
+  setTimeout(function () {   // ao abrir: avisa se ficou alguma retirada sem finalizar
+    var velhas = abertas().filter(function (r) { return Date.now() - r.t > 3 * 60 * 1000; });
+    if (funcao === 'retirada' && velhas.length) toast('⚠ ' + velhas.length + ' retirada(s) não finalizada(s): toque no 📋', 'mov');
+  }, 2500);
   setInterval(function () { if (funcao === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {}); }, 240000);
   desenharChip();
 
