@@ -42,7 +42,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.20 | `a2ccaaa` | A versão vira uma etiqueta pequena fixa ("v2.20.0") no canto superior esquerdo, sem aviso grande e sem cobrir botões | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a2ccaaa/agencia-ml.user.js) |
 | 2.21 | `6c08d33` | Botão RETIRAR mostra "QR do cliente a gravar: …" (ou avisa que não achou); liga o QR ao pacote com mais folga (30 min) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6c08d33/agencia-ml.user.js) |
 | 2.22 | `46eb811` | Retirada AUTOMÁTICA: ao aparecer "Você entregou o pacote" grava *Retirado, data/hora e QR do cliente (sem tocar em nada). Menu do Tampermonkey volta ao botão manual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/46eb811/agencia-ml.user.js) |
-| 2.23 | `6f6b550` | Várias abas na Retirada (um cliente, vários pacotes): as abas compartilham o QR do cliente; mesmo QR lido de novo para outro pacote vale; aba que não leu o QR usa o do mesmo cliente (até 10 min) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6f6b550/agencia-ml.user.js) |
+| 2.23 | `6f6b550` | Várias abas na Retirada (um cliente, vários pacotes): as abas compartilham o QR do cliente; mesmo QR lido de novo para outro pacote vale; aba que não leu o QR usa o do mesmo cliente (até 10 min) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6f6b550/agencia-ml.user.js) |
+| 2.24 | `d761fbc` | QR do cliente vai para a coluna H assim que o pacote é identificado (vínculo exato; tenta de novo se falhar); a retirada final continua gravando o QR. Requer Apps Script v10 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d761fbc/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -69,17 +70,19 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.18 | `a2ccaaa` | Igual ao celular 2.20 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a2ccaaa/agencia-ml-pc.user.js) |
 | 1.19 | `6c08d33` | Igual ao celular 2.21 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6c08d33/agencia-ml-pc.user.js) |
 | 1.20 | `46eb811` | Igual ao celular 2.22 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/46eb811/agencia-ml-pc.user.js) |
-| 1.21 | `6f6b550` | Igual ao celular 2.23 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6f6b550/agencia-ml-pc.user.js) |
+| 1.21 | `6f6b550` | Igual ao celular 2.23 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/6f6b550/agencia-ml-pc.user.js) |
+| 1.22 | `d761fbc` | Igual ao celular 2.24 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d761fbc/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 9** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 10** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
   - v8: `?retirar` aceita `&cliente=ABCD.123456` e acrescenta " · QR cliente …" à linha de retirada em H (opcional)
   - v9: na verificação, a linha SEM prateleira e SEM status que saiu da lista do ML é removida da planilha (antes ia para Pré Triagem). Linhas com prateleira ou status nunca são tocadas
+  - v10: `?qr=PACOTE&cliente=ABCD.123456&op=NOME` grava em H "QR cliente ABCD.123456 — data (op)" assim que o pacote é identificado (não muda o status; ignora se já retirado ou linha repetida)
   - v6/v7: `doPost` → verificação de pacote sem prateleira (simulação; trava de lista incompleta)
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
