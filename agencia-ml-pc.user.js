@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.16.0
+// @version      1.17.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -57,6 +57,7 @@
   }
 
   var ativo = getV('ativo', true);
+  var VERSAO = ''; try { VERSAO = String(GM_info.script.version || ''); } catch (e) {}   // vem do cabecalho do script (atualiza sozinha a cada versao)
   var operador = getV('operador', '') || 'ML Places';   // sem pedir nome; troque pelo menu se quiser
   var urlScript = getV('url', URL_PADRAO);
   var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
@@ -173,7 +174,7 @@
   lista.style.cssText = 'position:fixed;top:92px;right:8px;width:min(360px,94vw);max-height:60vh;overflow:auto;z-index:2147483646;background:#fff;color:#222;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);font:13px system-ui,Arial,sans-serif;display:none';
   document.body.appendChild(lista);
   function desenharLista() {
-    var h = '<div style="position:sticky;top:0;background:#2d3277;color:#fff;padding:9px 12px;font-weight:700;display:flex;justify-content:space-between;border-radius:12px 12px 0 0"><span>📋 Últimos pacotes</span><span id="bpd-lx" style="padding:0 6px">✕</span></div>';
+    var h = '<div style="position:sticky;top:0;background:#2d3277;color:#fff;padding:9px 12px;font-weight:700;display:flex;justify-content:space-between;border-radius:12px 12px 0 0"><span>📋 Últimos pacotes <small style="font-weight:400;opacity:.75;font-size:11px">v' + VERSAO + '</small></span><span id="bpd-lx" style="padding:0 6px">✕</span></div>';
     var ab = abertas();
     if (ab.length || funcao === 'retirada') {
       h += '<div style="padding:7px 12px;background:#fff4e6;color:#a84300;font-weight:700">⚠ Retiradas não finalizadas (' + ab.length + ')</div>';
@@ -758,6 +759,7 @@
     if (funcao === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
   }
   desenharBadge();
+  setTimeout(function () { if (VERSAO) toast('Prateleira ML · versão ' + VERSAO); }, 800);   // mostra a versao ao abrir a pagina
   setTimeout(function () {   // ao abrir: avisa se ficou alguma retirada sem finalizar
     var velhas = abertas().filter(function (r) { return Date.now() - r.t > 3 * 60 * 1000; });
     if (funcao === 'retirada' && velhas.length) toast('⚠ ' + velhas.length + ' retirada(s) não finalizada(s): toque no 📋', 'mov');
