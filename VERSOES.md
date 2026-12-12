@@ -1,7 +1,6 @@
 # Histórico de versões — Agência Mercado Livre (Tampermonkey)
 
 Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exatamente aquela versão, mesmo que o arquivo principal mude depois.
-Também existem tags no GitHub: `celular-vX.Y` e `pc-vX.Y` (ex.: `celular-v1.8`, `pc-v1.9`).
 
 > O app manual (`index.html`, https://saulosncm.github.io/bipador/) **não foi alterado** em nenhuma dessas versões. Último commit dele: `2ba204d`.
 > Versão estável do celular em uso diário: **1.8** (`aff4d88`).
