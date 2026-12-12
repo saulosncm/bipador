@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.17.0
+// @version      1.18.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -759,7 +759,11 @@
     if (funcao === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
   }
   desenharBadge();
-  setTimeout(function () { if (VERSAO) toast('Prateleira ML · versão ' + VERSAO); }, 800);   // mostra a versao ao abrir a pagina
+  if (VERSAO) {   // etiqueta pequena e fixa com a versao (nao recebe toque, canto superior esquerdo)
+    var etqVersao = document.createElement('div'); etqVersao.id = 'bpd-versao'; etqVersao.textContent = 'v' + VERSAO;
+    etqVersao.style.cssText = 'position:fixed;top:2px;left:4px;z-index:2147483647;pointer-events:none;font:700 10px system-ui,Arial,sans-serif;color:#fff;background:rgba(45,50,119,.75);padding:1px 5px;border-radius:6px';
+    document.body.appendChild(etqVersao);
+  }
   setTimeout(function () {   // ao abrir: avisa se ficou alguma retirada sem finalizar
     var velhas = abertas().filter(function (r) { return Date.now() - r.t > 3 * 60 * 1000; });
     if (funcao === 'retirada' && velhas.length) toast('⚠ ' + velhas.length + ' retirada(s) não finalizada(s): toque no 📋', 'mov');
