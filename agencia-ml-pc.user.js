@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.19.0
+// @version      1.20.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -633,13 +633,13 @@
         beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'Erro na consulta', (err || (j && j.erro) || 'erro') + ' · toque para tentar de novo');
         card.onclick = function () { card.onclick = null; consultar(cod); }; return;
       }
-      card.onclick = null;
+      card.onclick = null; _ultInfo = null; try { setV('pend', null); } catch (e) {}   // nova consulta: esquece o pacote pendente anterior
       if (j.consulta !== true) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'Atualize o script de consulta', 'o script da planilha ainda nao tem a busca por pacote'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha · toque para fechar'); return; }
       var prat = j.prateleira || 'SEM PRATELEIRA';
       if (j.status === '*Retirado') { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : '') + ' · pacote ' + cod, prat, 'toque para fechar'); return; }
       if (j.status) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha: ' + j.status + ' · toque para fechar'); return; }
-      _ultInfo = { cod: cod, prat: prat, ts: Date.now() }; _btnCod = ''; vincularRet(cod, prat);
+      _ultInfo = { cod: cod, prat: prat, ts: Date.now() }; _btnCod = ''; vincularRet(cod, prat); try { setV('pend', _ultInfo); } catch (e) {}
       if (!j.prateleira) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod, 'SEM PRATELEIRA', 'esta na planilha, mas sem prateleira cadastrada · toque para fechar'); return; }
       beep('ok'); mostrarCard('#2b8a3e', '📍 Pacote ' + cod + ' está em', prat, 'toque para fechar');
     });
@@ -667,6 +667,7 @@
       if (j.jaRetirado) { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : ''), prat, 'toque para fechar'); return; }
       if (j.bloqueado) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha · não alterado'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha'); return; }
+      try { setV('pend', null); } catch (e) {}
       addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod + (cli ? ' · QR ' + cli : ' · sem QR do cliente'),
         [{ txt: '↩ Desfazer (foi engano)', bg: 'rgba(255,255,255,.2)', cor: '#fff', fn: function (b2) { desfazer(cod, prat, b2); } }]);
     });
@@ -681,11 +682,24 @@
   }
   // RETIRAR no FIM da entrega: aparece quando voce toca em "Ja o entreguei" ou quando o ML mostra "Voce entregou o pacote".
   var _ultInfo = null, _btnCod = '';
+  var autoRet = getV('autoRet', true) !== false;   // grava a retirada sozinho quando o ML mostra 'Voce entregou o pacote'
+  function autoRetirar(cod, prat) {   // grava *Retirado + data/hora + QR do cliente sem precisar tocar em nada
+    var feitos = {}; try { feitos = getV('feitos', {}) || {}; } catch (e) {}
+    var agora = Date.now();
+    if (feitos[cod] && agora - feitos[cod] < 6 * 3600 * 1000) return;   // este pacote ja foi enviado automaticamente
+    feitos[cod] = agora; Object.keys(feitos).forEach(function (k) { if (agora - feitos[k] > 24 * 3600 * 1000) delete feitos[k]; });
+    try { setV('feitos', feitos); } catch (e) {}
+    mostrarCard('#495057', 'Pacote ' + cod, 'Gravando…', 'marcando como retirado na planilha');
+    retirar(cod, prat, { style: {} });
+  }
   function mostrarBotaoRetirar() {
-    if (funcao !== 'retirada' || !_ultInfo || Date.now() - _ultInfo.ts > 15 * 60 * 1000) return;
-    if (_btnCod === _ultInfo.cod) return;   // ja mostrado para este pacote
-    _btnCod = _ultInfo.cod;
-    var cod = _ultInfo.cod, prat = _ultInfo.prat;
+    if (funcao !== 'retirada') return;
+    var info = _ultInfo; if (!info) { try { info = getV('pend', null); } catch (e) {} }   // guardado no aparelho: vale mesmo se a pagina recarregou
+    if (!info || !info.cod || Date.now() - info.ts > 30 * 60 * 1000) return;
+    if (_btnCod === info.cod) return;   // ja tratado para este pacote
+    _btnCod = info.cod;
+    var cod = info.cod, prat = info.prat;
+    if (autoRet) { autoRetirar(cod, prat); return; }
     beep('ok');
     var cliQ = ''; try { cliQ = clienteDe(cod) || ''; } catch (e) {}
     mostrarCard('#2b8a3e', 'Entrega concluída · pacote ' + cod, prat, cliQ ? 'QR do cliente a gravar: ' + cliQ : '⚠ QR do cliente NÃO encontrado (a retirada grava sem ele)',
@@ -694,7 +708,7 @@
   document.addEventListener('click', function (e) {
     if (funcao !== 'retirada') return;
     var el = e.target && e.target.closest ? e.target.closest('button,a,[role=button]') : null;
-    if (el && /^\s*(J[aá] o entreguei|Entregar pacote)\s*$/i.test(el.textContent || '')) { fecharRet('ok'); setTimeout(mostrarBotaoRetirar, 150); }
+    if (el && /^\s*(J[aá] o entreguei|Entregar pacote)\s*$/i.test(el.textContent || '')) { fecharRet('ok'); if (!autoRet) setTimeout(mostrarBotaoRetirar, 150); }   // com o automatico, so grava quando o ML confirma 'Voce entregou o pacote'
     else if (el && /n[aã]o aceitou/i.test(el.textContent || '')) fecharRet('recusada');
   }, true);
   setInterval(function () {
@@ -899,6 +913,7 @@
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Função: Armazenagem / Retirada', function () { trocarFuncao(); });
     GM_registerMenuCommand('Verificação de pacote sem prateleira (agora)', function () { verificacaoSemPrateleira(); });
+    GM_registerMenuCommand('Ligar/Desligar retirar automático ao fim da entrega', function () { autoRet = !autoRet; setV('autoRet', autoRet); toast('Retirar automático: ' + (autoRet ? 'LIGADO' : 'DESLIGADO (volta o botão RETIRAR)')); });
     GM_registerMenuCommand('Ligar/Desligar confirmar antes de gravar a verificação', function () { confirmarVer = !confirmarVer; setV('confirmarVer', confirmarVer); toast('Confirmar antes de gravar: ' + (confirmarVer ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('URL do script de consulta (retirada)', function () { var u = window.prompt('URL do script de consulta (/exec):', urlConsulta); if (u && u.trim()) { urlConsulta = u.trim(); setV('urlConsulta', urlConsulta); } });
     GM_registerMenuCommand('Modo: Fixa / Alternado', function () { trocarModo(); });
