@@ -3,8 +3,9 @@
  *  ?pacote=COD   -> {ok, consulta:true, encontrado, pacote, prateleira, status, dataRetirada, linha}   (somente leitura)
  *  ?ping=1       -> {ok:true}
  *  ?retirar=COD&op=NOME[&cliente=ABCD.123456] -> marca como retirado: A = "*Retirado", E = data/hora agora e acrescenta "Retirado — data (op)" na coluna H (so se A estiver vazia)
+ *  ?retirar=COD&op=NOME&marcar=1[&cliente=...] -> modo "Entregar por separacao": igual, mas A = "A Marcado" e a linha em H e "Marcado — data (op)"
  *  ?qr=COD&cliente=ABCD.123456&op=NOME -> registra na coluna H "QR cliente ABCD.123456 — data (op)" assim que o QR do cliente e ligado ao pacote (NAO muda status; ignora se ja retirado ou se a mesma linha ja existe)
- *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa A e E e tira a ultima linha "Retirado" de H, so se A for "*Retirado")
+ *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa A e E e tira a ultima linha "Retirado" de H, so se A for "*Retirado" ou "A Marcado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
  * Unica exclusao: na verificacao (POST verificar), a linha SEM prateleira e SEM status que saiu da lista do ML e removida. Linhas com prateleira ou status nunca sao tocadas.
  */
@@ -16,6 +17,7 @@ const COL_PRATELEIRA = 3;   // C
 const COL_DATA_RETIRADA = 5; // E
 const COL_MOVIMENTACOES = 8;  // H: historico de movimentacoes (uma linha por evento)
 const TXT_RETIRADO = '*Retirado';
+const TXT_MARCADO = 'A Marcado';   // modo "Entregar por separacao"
 const TZ = 'America/Sao_Paulo';
 const COL_DATA = 4;          // D
 const RE_COD = /^\d{11}$/;
@@ -32,7 +34,7 @@ function doGet(e) {
 
     if (p.qr) return _registrarQr(aba, lastRow, String(p.qr).trim(), String(p.cliente || '').trim().toUpperCase(), String(p.op || '').trim());
 
-    if (p.retirar || p.desfazer) return _retirada(aba, lastRow, String(p.retirar || p.desfazer).trim(), !!p.desfazer, String(p.op || '').trim(), String(p.cliente || '').trim());
+    if (p.retirar || p.desfazer) return _retirada(aba, lastRow, String(p.retirar || p.desfazer).trim(), !!p.desfazer, String(p.op || '').trim(), String(p.cliente || '').trim(), !!p.marcar);
 
     if (p.pacote) {
       const cod = String(p.pacote).trim();
@@ -83,7 +85,7 @@ function _info(aba, r, cod) {
   };
 }
 
-function _retirada(aba, lastRow, cod, desfazer, op, cliente) {
+function _retirada(aba, lastRow, cod, desfazer, op, cliente, marcar) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -91,33 +93,33 @@ function _retirada(aba, lastRow, cod, desfazer, op, cliente) {
     if (!r) return _resp({ ok: true, retirada: true, encontrado: false, pacote: cod });
     const st = String(aba.getRange(r, COL_STATUS).getValue() || '').trim();
     if (desfazer) {
-      if (st !== TXT_RETIRADO) return _resp({ ok: true, retirada: true, desfeito: false, pacote: cod, status: st });
+      if (st !== TXT_RETIRADO && st !== TXT_MARCADO) return _resp({ ok: true, retirada: true, desfeito: false, pacote: cod, status: st });
       aba.getRange(r, COL_STATUS).setValue('');
       aba.getRange(r, COL_DATA_RETIRADA).clearContent();
-      // remove a ultima linha "Retirado — ..." da coluna H (so se for a ultima)
+      // remove a ultima linha "Retirado — ..." ou "Marcado — ..." da coluna H (so se for a ultima)
       const movD = String(aba.getRange(r, COL_MOVIMENTACOES).getValue() || '');
       const linhasD = movD.split('\n');
-      if (linhasD.length && /^Retirado — /.test(linhasD[linhasD.length - 1])) {
+      if (linhasD.length && /^(Retirado|Marcado) — /.test(linhasD[linhasD.length - 1])) {
         linhasD.pop();
         aba.getRange(r, COL_MOVIMENTACOES).setValue(linhasD.join('\n'));
       }
       SpreadsheetApp.flush();
       return _resp({ ok: true, retirada: true, desfeito: true, pacote: cod, linha: r });
     }
-    if (st === TXT_RETIRADO) {
-      return _resp({ ok: true, retirada: true, encontrado: true, jaRetirado: true, pacote: cod, dataRetirada: _fmt(aba.getRange(r, COL_DATA_RETIRADA).getValue()), linha: r });
+    if (st === TXT_RETIRADO || st === TXT_MARCADO) {
+      return _resp({ ok: true, retirada: true, encontrado: true, jaRetirado: true, status: st, pacote: cod, dataRetirada: _fmt(aba.getRange(r, COL_DATA_RETIRADA).getValue()), linha: r });
     }
     if (st) return _resp({ ok: true, retirada: true, encontrado: true, bloqueado: true, status: st, pacote: cod, linha: r });
     const agora = new Date();
-    aba.getRange(r, COL_STATUS).setValue(TXT_RETIRADO);
+    aba.getRange(r, COL_STATUS).setValue(marcar ? TXT_MARCADO : TXT_RETIRADO);
     aba.getRange(r, COL_DATA_RETIRADA).setValue(agora);
     // registra na coluna H (Movimentacoes), no mesmo formato da bipagem: "Retirado — dd/MM/yyyy HH:mm (operador)"
     const movA = String(aba.getRange(r, COL_MOVIMENTACOES).getValue() || '');
-    let nova = 'Retirado — ' + Utilities.formatDate(agora, TZ, 'dd/MM/yyyy HH:mm') + ' (' + (op || 's/op') + ')';
+    let nova = (marcar ? 'Marcado' : 'Retirado') + ' — ' + Utilities.formatDate(agora, TZ, 'dd/MM/yyyy HH:mm') + ' (' + (op || 's/op') + ')';
     if (/^[A-Za-z]{3,6}\.\d{4,8}$/.test(cliente || '')) nova += ' · QR cliente ' + cliente.toUpperCase();   // codigo lido no QR do cliente (opcional)
     aba.getRange(r, COL_MOVIMENTACOES).setValue(movA ? (movA + '\n' + nova) : nova);
     SpreadsheetApp.flush();
-    return _resp({ ok: true, retirada: true, encontrado: true, retirado: true, pacote: cod, dataRetirada: _fmt(agora), linha: r });
+    return _resp({ ok: true, retirada: true, encontrado: true, retirado: true, marcado: !!marcar, pacote: cod, dataRetirada: _fmt(agora), linha: r });
   } finally {
     lock.releaseLock();
   }

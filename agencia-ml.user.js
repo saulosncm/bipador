@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.34.0
+// @version      2.35.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -62,6 +62,7 @@
   var urlScript = getV('url', URL_PADRAO);
   var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
   var funcao = getV('funcao', 'armazenagem') === 'retirada' ? 'retirada' : 'armazenagem';   // armazenagem: guarda o pacote na prateleira | retirada: mostra a prateleira do pacote
+  var sep = getV('sep', false) === true;   // modo 'Entregar por separacao': igual a Retirada, mas grava A = 'A Marcado' em vez de '*Retirado'
   var URL_CONSULTA_PADRAO = 'https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec';   // script SO DE LEITURA (consulta)
   var urlConsulta = getV('urlConsulta', URL_CONSULTA_PADRAO);
   var HIST = (function () { var h = getV('hist', []); return Array.isArray(h) ? h : []; })();   // ultimos pacotes (so para consulta na tela)
@@ -172,15 +173,29 @@
   chipM.style.cssText = 'background:rgba(255,255,255,.22);border-radius:10px;padding:2px 8px';
   chipF.style.cssText = 'background:#e8590c;border-radius:10px;padding:2px 8px;display:none';
   chipX.textContent = '✕'; chipX.style.cssText = 'padding:0 4px;opacity:.8';
-  var chipModos = document.createElement('span'), chipBtn = {};
-  chipModos.style.cssText = 'flex:1 0 100%;display:flex;gap:3px;background:rgba(255,255,255,.18);border-radius:14px;padding:3px';
-  [['retirada', '🧑 Retirada'], ['fixa', '📍 Armazenar fixa'], ['manual', '✍ Manual']].forEach(function (b) {
-    var e = document.createElement('span'); e.textContent = b[1]; e.setAttribute('data-modo', b[0]);
-    e.style.cssText = 'flex:1 1 auto;text-align:center;padding:5px 6px;border-radius:11px;font-size:12px;white-space:nowrap';
-    chipBtn[b[0]] = e; chipModos.appendChild(e);
+  // BARRA LATERAL com os 4 modos (nomes visiveis). Para trocar de modo: SEGURAR o botao por 1,5 s (toque rapido nao troca).
+  var barra = document.createElement('div'), chipBtn = {};
+  barra.style.cssText = 'position:fixed;right:0;top:calc(50% + 50px);z-index:2147483645;display:flex;flex-direction:column;gap:6px;padding:6px 4px 6px 6px;background:rgba(255,255,255,.88);border:1px solid #ccc;border-right:0;border-radius:14px 0 0 14px;box-shadow:0 2px 10px rgba(0,0,0,.3);width:112px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none';
+  barra.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  var HOLD_MS = 1500;
+  [['retirada', '🧑', 'Entregar Manual'], ['separacao', '📦', 'Entregar por separação'], ['fixa', '📍', 'Receber Prateleira Fixa'], ['manual', '✍', 'Receber Prateleira Manual']].forEach(function (b) {
+    var e = document.createElement('div'); e.setAttribute('data-modo', b[0]);
+    e.style.cssText = 'position:relative;overflow:hidden;border-radius:10px;border:2px solid #aaa;padding:6px 6px;font:700 11px/1.2 system-ui,Arial,sans-serif;text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center;gap:4px';
+    var fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,152,0,.55);pointer-events:none';
+    var tx = document.createElement('span'); tx.style.cssText = 'position:relative;pointer-events:none'; tx.textContent = b[1] + ' ' + b[2];
+    e.appendChild(fill); e.appendChild(tx);
+    var tm = null;
+    function parar(curto) { if (tm) { clearTimeout(tm); tm = null; fill.style.transition = 'none'; fill.style.width = '0'; if (curto) toast('Segure ' + (HOLD_MS / 1000).toString().replace('.', ',') + ' s para trocar de modo', 'mov'); } }
+    function iniciar(ev) { ev.preventDefault(); ev.stopPropagation(); if (tm) return; fill.style.transition = 'none'; fill.style.width = '0'; void fill.offsetWidth; fill.style.transition = 'width ' + HOLD_MS + 'ms linear'; fill.style.width = '100%'; tm = setTimeout(function () { tm = null; fill.style.transition = 'none'; fill.style.width = '0'; setModoUso(b[0]); }, HOLD_MS); }
+    e.addEventListener('pointerdown', iniciar);
+    e.addEventListener('pointerup', function (ev) { ev.stopPropagation(); parar(true); });
+    e.addEventListener('pointercancel', function () { parar(false); });
+    e.addEventListener('pointerleave', function () { parar(false); });
+    chipBtn[b[0]] = e; barra.appendChild(e);
   });
+  document.body.appendChild(barra);
   chipFn.style.display = 'none';
-  chip.appendChild(chipModos); chip.appendChild(chipFn); chip.appendChild(chipM); chip.appendChild(chipTxt); chipL.textContent = '📋'; chipL.style.cssText = 'padding:0 4px;font-size:15px'; chip.appendChild(chipF); chip.appendChild(chipL); chip.appendChild(chipX); document.body.appendChild(chip);
+  chip.appendChild(chipFn); chip.appendChild(chipM); chip.appendChild(chipTxt); chipL.textContent = '📋'; chipL.style.cssText = 'padding:0 4px;font-size:15px'; chip.appendChild(chipF); chip.appendChild(chipL); chip.appendChild(chipX); document.body.appendChild(chip);
   // lista dos ultimos pacotes (so aparece ao tocar no 📋; nao pesa: guarda no maximo 40 e so desenha ao abrir)
   var lista = document.createElement('div');
   lista.style.cssText = 'position:fixed;top:130px;right:8px;width:min(360px,94vw);max-height:60vh;overflow:auto;z-index:2147483646;background:#fff;color:#222;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);font:13px system-ui,Arial,sans-serif;display:none';
@@ -203,7 +218,7 @@
     if (!HIST.length) h += '<div style="padding:14px;color:#666">Nenhum pacote ainda.</div>';
     for (var i = HIST.length - 1; i >= 0; i--) {
       var e = HIST[i], d = new Date(e.t), hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-      var st = e.s === 'ok' ? '✅' : e.s === 'fila' ? '⏳' : e.s === 'erro' ? '❌' : e.s === 'ret' ? '🧑 retirado' : e.s === 'desf' ? '↩ desfeito' : '';
+      var st = e.s === 'ok' ? '✅' : e.s === 'fila' ? '⏳' : e.s === 'erro' ? '❌' : e.s === 'ret' ? '🧑 retirado' : e.s === 'marc' ? '📦 A Marcado' : e.s === 'desf' ? '↩ desfeito' : '';
       h += '<div style="padding:7px 12px;border-top:1px solid #eee;display:flex;justify-content:space-between;gap:8px"><span><b>' + e.c + '</b><br><span style="color:#555">' + (e.p || '') + (e.mv ? ' (estava em ' + e.mv + ')' : '') + '</span></span><span style="text-align:right;white-space:nowrap">' + st + '<br><span style="color:#888">' + hh + '</span></span></div>';
     }
     lista.innerHTML = h;
@@ -218,10 +233,10 @@
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
   function ehManual() { return funcao === 'armazenagem' && modo === 'alternado'; }   // modo MANUAL: bipa pacote e depois prateleira, sem depender da tela do ML
   function desenharChip() {
-    var uso = funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
-    Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#fff' : 'transparent'; chipBtn[k].style.color = on ? '#2d3277' : '#fff'; });
+    var uso = funcao === 'retirada' ? (sep ? 'separacao' : 'retirada') : (modo === 'alternado' ? 'manual' : 'fixa');
+    Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#2d3277' : '#fff'; chipBtn[k].style.color = on ? '#fff' : '#2d3277'; chipBtn[k].style.borderColor = on ? '#2d3277' : '#aaa'; });
     chipM.style.display = 'none';
-    if (funcao === 'retirada') { chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
+    if (funcao === 'retirada') { chipTxt.textContent = sep ? 'SEPARAÇÃO: bipe o pacote → marca "A Marcado"' : 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = sep ? '#0b7285' : '#6f42c1'; }
     else if (modo === 'alternado') { chipTxt.textContent = 'bipe o pacote → bipe a prateleira'; chipX.style.display = 'none'; chip.style.background = '#1864ab'; }
     else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
       chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277'; }
@@ -242,15 +257,14 @@
     setTimeout(function () { location.href = location.origin + alvo; }, 250);
   }
   function setModoUso(k) {   // os 3 botoes: retirada | armazenar fixa (usa a tela do ML) | manual (so o script, sem a tela do ML)
-    if (k === 'retirada') funcao = 'retirada'; else { funcao = 'armazenagem'; modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); }
+    if (k === 'retirada' || k === 'separacao') { funcao = 'retirada'; sep = k === 'separacao'; setV('sep', sep); } else { funcao = 'armazenagem'; modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); }
     setV('funcao', funcao);
     if (modoEscolha || pendente) fecharPainel();
     card.style.display = 'none'; _consSeq++; _leitorVisto = []; _leitorUrlTs = 0; desenharChip();
-    toast(k === 'retirada' ? 'RETIRADA: bipe o pacote para ver a prateleira' : k === 'fixa' ? 'ARMAZENAR FIXA: escolha a prateleira e bipe os pacotes' : 'MANUAL: bipe o pacote e depois a prateleira', 'env');
-    if (k === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
+    toast(k === 'retirada' ? 'ENTREGAR MANUAL: bipe o pacote para ver a prateleira' : k === 'separacao' ? 'ENTREGAR POR SEPARAÇÃO: grava "A Marcado" na entrega' : k === 'fixa' ? 'RECEBER PRATELEIRA FIXA: escolha a prateleira e bipe os pacotes' : 'RECEBER PRATELEIRA MANUAL: bipe o pacote e depois a prateleira', 'env');
+    if (k === 'retirada' || k === 'separacao') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
     if (k !== 'manual') irParaBipagem();   // manual nao precisa da tela de bipagem do ML
   }
-  Object.keys(chipBtn).forEach(function (k) { chipBtn[k].addEventListener('click', function (e) { e.stopPropagation(); setModoUso(k); }); });
   chipF.addEventListener('click', function () { reenviarFila(true); });
   function trocarModo() {
     modo = modo === 'fixa' ? 'alternado' : 'fixa'; setV('modo', modo);
@@ -760,17 +774,17 @@
   function retirar(cod, prat, bt) {
     bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
     var cli = ''; try { cli = clienteDe(cod) || ''; } catch (e) {}
-    getJson(urlAcao('retirar', cod) + (cli ? '&cliente=' + encodeURIComponent(cli) : ''), function (err, j) {
+    var marc = sep; getJson(urlAcao('retirar', cod) + (marc ? '&marcar=1' : '') + (cli ? '&cliente=' + encodeURIComponent(cli) : ''), function (err, j) {
       bt.__busy = false;
       if (err || !j || !j.ok || j.retirada !== true) {
         beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO GRAVOU', (err || (j && j.erro) || 'atualize o script de consulta') + ' · toque no botão para tentar de novo',
           [{ txt: '↻ Tentar de novo', fn: function (b2) { retirar(cod, prat, b2); } }]); return;
       }
-      if (j.jaRetirado) { beep('warn'); mostrarCard('#e8590c', '⚠ JÁ RETIRADO' + (j.dataRetirada ? ' em ' + j.dataRetirada : ''), prat, 'toque para fechar'); return; }
+      if (j.jaRetirado) { beep('warn'); mostrarCard('#e8590c', (j.status === 'A Marcado' ? '⚠ JÁ MARCADO' : '⚠ JÁ RETIRADO') + (j.dataRetirada ? ' em ' + j.dataRetirada : ''), prat, 'toque para fechar'); return; }
       if (j.bloqueado) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha · não alterado'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha'); return; }
       try { setV('pend', null); } catch (e) {}
-      addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod + (cli ? ' · QR ' + cli : ' · sem QR do cliente'),
+      addHist({ c: cod, p: prat, s: marc ? 'marc' : 'ret', k: 'ret' }); beep('ok'); mostrarCard(marc ? '#0b7285' : '#1864ab', (marc ? '✔ A MARCADO' : '✔ RETIRADO') + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod + (cli ? ' · QR ' + cli : ' · sem QR do cliente'),
         [{ txt: '↩ Desfazer (foi engano)', bg: 'rgba(255,255,255,.2)', cor: '#fff', fn: function (b2) { desfazer(cod, prat, b2); } }]);
     });
   }
@@ -779,7 +793,7 @@
     getJson(urlAcao('desfazer', cod), function (err, j) {
       bt.__busy = false;
       if (err || !j || !j.ok) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO DESFEZ', (err || (j && j.erro) || 'erro')); return; }
-      if (j.desfeito) addHist({ c: cod, p: prat, s: 'desf', k: 'ret' }); beep('warn'); mostrarCard('#495057', 'Pacote ' + cod, j.desfeito ? 'Retirada desfeita' : 'Nada a desfazer', 'planilha voltou ao normal · toque para fechar');
+      if (j.desfeito) addHist({ c: cod, p: prat, s: 'desf', k: 'ret' }); beep('warn'); mostrarCard('#495057', 'Pacote ' + cod, j.desfeito ? (sep ? 'Marcação desfeita' : 'Retirada desfeita') : 'Nada a desfazer', 'planilha voltou ao normal · toque para fechar');
     });
   }
   // RETIRAR no FIM da entrega: aparece quando voce toca em "Ja o entreguei" ou quando o ML mostra "Voce entregou o pacote".
@@ -791,7 +805,7 @@
     if (feitos[cod] && agora - feitos[cod] < 6 * 3600 * 1000) return;   // este pacote ja foi enviado automaticamente
     feitos[cod] = agora; Object.keys(feitos).forEach(function (k) { if (agora - feitos[k] > 24 * 3600 * 1000) delete feitos[k]; });
     try { setV('feitos', feitos); } catch (e) {}
-    mostrarCard('#495057', 'Pacote ' + cod, 'Gravando…', 'marcando como retirado na planilha');
+    mostrarCard('#495057', 'Pacote ' + cod, 'Gravando…', sep ? 'gravando "A Marcado" na planilha' : 'marcando como retirado na planilha');
     retirar(cod, prat, { style: {} });
   }
   function mostrarBotaoRetirar() {
@@ -805,7 +819,7 @@
     beep('ok');
     var cliQ = ''; try { cliQ = clienteDe(cod) || ''; } catch (e) {}
     mostrarCard('#2b8a3e', 'Entrega concluída · pacote ' + cod, prat, cliQ ? 'QR do cliente a gravar: ' + cliQ : '⚠ QR do cliente NÃO encontrado (a retirada grava sem ele)',
-      [{ txt: '✅ RETIRAR (marcar retirado)', bg: '#fff', cor: '#2b8a3e', fn: function (bt) { retirar(cod, prat, bt); } }]);
+      [{ txt: sep ? '📦 MARCAR (A Marcado)' : '✅ RETIRAR (marcar retirado)', bg: '#fff', cor: '#2b8a3e', fn: function (bt) { retirar(cod, prat, bt); } }]);
   }
   document.addEventListener('click', function (e) {
     if (funcao !== 'retirada') return;
