@@ -53,7 +53,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.31 | `3bf34b2` | Removido o Voltar automático quando as telas PICK UP / "já escaneou" se repetem. Os alarmes e o clique em Entendi continuam | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3bf34b2/agencia-ml.user.js) |
 | 2.32 | `da16be0` | Tela PICK UP: alarme forte (pisca + som) e ~0,8 s depois o script clica em VOLTAR (seta do ML; senão, voltar do navegador); nunca clica em Continuar; o alarme para quando a tela sai. Tela "já escaneou": alarme + clique em Entendi, como antes | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/da16be0/agencia-ml.user.js) |
 | 2.33 | `d956b72` | Tela PICK UP: alarme + ~0,8 s depois clica em CONTINUAR (1ª vez). Se a tela PICK UP reaparecer em até 3 s depois desse clique, clica em VOLTAR. Depois do Voltar, o próximo PICK UP volta a clicar em Continuar. "Já escaneou": igual | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d956b72/agencia-ml.user.js) |
-| 2.34 | `5f8982f` | Tela PICK UP: SÓ alarme fixo (pisca + som alto) até alguém sair da tela manualmente; sem Continuar nem Voltar automáticos. "Já escaneou": alerta até sair + clique em Entendi, como antes (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5f8982f/agencia-ml.user.js) |
+| 2.34 | `5f8982f` | Tela PICK UP: SÓ alarme fixo (pisca + som alto) até alguém sair da tela manualmente; sem Continuar nem Voltar automáticos. "Já escaneou": alerta até sair + clique em Entendi, como antes | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5f8982f/agencia-ml.user.js) |
+| 2.35 | `f6565e5` | Barra lateral (direita) com os 4 modos e nomes: Entregar Manual, Entregar por separação, Receber Prateleira Fixa, Receber Prateleira Manual. Trocar de modo = SEGURAR 1,5 s (toque rápido só avisa). Novo modo **Entregar por separação**: igual à Retirada, mas grava A = "A Marcado" (+ data em E e "Marcado — data (op) · QR cliente" em H). Requer Apps Script v11 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f6565e5/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -91,18 +92,20 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.29 | `3bf34b2` | Igual ao celular 2.31 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/3bf34b2/agencia-ml-pc.user.js) |
 | 1.30 | `da16be0` | Igual ao celular 2.32 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/da16be0/agencia-ml-pc.user.js) |
 | 1.31 | `d956b72` | Igual ao celular 2.33 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d956b72/agencia-ml-pc.user.js) |
-| 1.32 | `5f8982f` | Igual ao celular 2.34 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5f8982f/agencia-ml-pc.user.js) |
+| 1.32 | `5f8982f` | Igual ao celular 2.34 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5f8982f/agencia-ml-pc.user.js) |
+| 1.33 | `f6565e5` | Igual ao celular 2.35 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f6565e5/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 10** (12/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 11** (13/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
   - v8: `?retirar` aceita `&cliente=ABCD.123456` e acrescenta " · QR cliente …" à linha de retirada em H (opcional)
   - v9: na verificação, a linha SEM prateleira e SEM status que saiu da lista do ML é removida da planilha (antes ia para Pré Triagem). Linhas com prateleira ou status nunca são tocadas
   - v10: `?qr=PACOTE&cliente=ABCD.123456&op=NOME` grava em H "QR cliente ABCD.123456 — data (op)" assim que o pacote é identificado (não muda o status; ignora se já retirado ou linha repetida)
+  - v11: `?retirar=...&marcar=1` (modo Entregar por separação) grava A = "A Marcado" e "Marcado — data (op)" em H; `?desfazer` também desfaz "A Marcado"; já retirado/marcado não muda
   - v6/v7: `doPost` → verificação de pacote sem prateleira (simulação; trava de lista incompleta)
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
