@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.34.0
+// @version      1.35.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -676,13 +676,19 @@
   // Le esse numero (11 digitos) e mostra a prateleira sozinho. So na funcao Retirada; nao grava nada.
   // Assim que o pacote e identificado, grava na coluna H o QR do cliente que acabou de ser ligado a ele (nao muda o status).
   // So usa o vinculo EXATO (QR ligado a este pacote); se nao houver, a retirada final tenta de novo.
+  var _semQr = {};
   function enviarQr(pk, tentativa) {
     tentativa = tentativa || 0;
     var q = ''; syncRets();
     for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].pk === pk && RETS[i].st === 'aberta') { q = RETS[i].q; break; }
-    if (!q) return;
+    if (!q) {   // QR do cliente ainda nao ligado a este pacote: espera um pouco e, se continuar sem, avisa
+      if (tentativa === 0 && !_semQr[pk]) { _semQr[pk] = 1; setTimeout(function () { try { vincularRet(pk); } catch (e) {} enviarQr(pk, 0); }, 2500); }
+      else if (_semQr[pk]) { delete _semQr[pk]; toast('⚠ Sem QR do cliente neste pacote: NÃO marquei "A Marcado" (leia o QR do cliente antes)', 'mov'); }
+      return;
+    }
+    delete _semQr[pk];
     var env = {}; try { env = getV('qrEnv', {}) || {}; } catch (e) {}
-    var chave = pk + '|' + q, agora = Date.now();
+    var chave = pk + '|' + q + '|m', agora = Date.now();   // |m = envio com marcar=1 (versoes antigas gravavam so o QR)
     if (tentativa === 0 && env[chave] && agora - env[chave] < 6 * 3600 * 1000) return;
     getJson(urlAcao('qr', pk) + '&marcar=1&cliente=' + encodeURIComponent(q), function (err, j) {
       if (err || !j || !j.ok || j.qr !== true) {
