@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.39.0
+// @version      1.40.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -221,8 +221,8 @@
       var tem = abertas().length > 0 || !!(p && p.cod && Date.now() - p.ts < 30 * 60 * 1000);
       btnMais.style.display = (funcao === 'retirada' && !drop && tem) ? 'block' : 'none'; } catch (e) {} }
   setInterval(atualizarMais, 1000);
-  // guia extra: fecha sozinha 8 s depois de gravar a retirada
-  function agendarFecharExtra() { if (!_extra) return; toast('Esta guia extra fecha em 8 s', 'mov'); setTimeout(function () { try { window.close(); } catch (e) {} }, 8000); }
+  // guia extra: fecha sozinha 3 s depois de gravar a retirada
+  function agendarFecharExtra() { if (!_extra) return; toast('Esta guia extra fecha em 3 s', 'mov'); setTimeout(function () { try { window.close(); } catch (e) {} }, 3000); }
   chipFn.style.display = 'none';
   chip.appendChild(chipFn); chip.appendChild(chipM); chip.appendChild(chipTxt); chipL.textContent = '📋'; chipL.style.cssText = 'padding:0 4px;font-size:15px'; chip.appendChild(chipF); chip.appendChild(chipL); chip.appendChild(chipX); document.body.appendChild(chip);
   // lista dos ultimos pacotes (so aparece ao tocar no 📋; nao pesa: guarda no maximo 40 e so desenha ao abrir)
