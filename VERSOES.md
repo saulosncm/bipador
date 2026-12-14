@@ -3,7 +3,9 @@
 Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exatamente aquela versão, mesmo que o arquivo principal mude depois.
 
 > O app manual (`index.html`, https://saulosncm.github.io/bipador/) **não foi alterado** em nenhuma dessas versões. Último commit dele: `2ba204d`.
-> Versão estável do celular em uso diário: **1.8** (`aff4d88`).
+> **VERSÃO ESTÁVEL (definida em 14/12/2026):** celular **2.37** (`f71011f`) e PC **1.35** (`f71011f`), com o script da planilha na **versão 12**. A anterior estável do celular era a 1.8 (`aff4d88`), mantida na tabela caso precise voltar.
+> - Celular estável: https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml.user.js
+> - PC estável: https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml-pc.user.js
 
 ## Celular (`agencia-ml.user.js`, Firefox + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -16,7 +18,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.5 | `d2f2b56` | Botões de operador no painel (sem prompt); evita reabrir painel | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/d2f2b56/agencia-ml.user.js) |
 | 1.6 | `5dba748` | Não pede operador (padrão 'ML Places') | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5dba748/agencia-ml.user.js) |
 | 1.7 | `f671b8d` | Digitar o número da prateleira + botão OK | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f671b8d/agencia-ml.user.js) |
-| 1.8 | `aff4d88` | Prateleira fixa: escolhe uma vez e os pacotes vão para ela (VERSÃO ESTÁVEL em uso no celular principal) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/aff4d88/agencia-ml.user.js) |
+| 1.8 | `aff4d88` | Prateleira fixa: escolhe uma vez e os pacotes vão para ela (estável até 14/12/2026; substituída pela 2.37) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/aff4d88/agencia-ml.user.js) |
 | 1.9 | `42715d0` | Pacote repetido com outra prateleira fixa troca de prateleira | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/42715d0/agencia-ml.user.js) |
 | 2.0 | `5a2bfd4` | Fila guardada no aparelho com reenvio automático e contador na tela | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5a2bfd4/agencia-ml.user.js) |
 | 2.1 | `98e6837` | Botão Fechar no painel, faixa abre/fecha o painel, select fecha ao escolher | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/98e6837/agencia-ml.user.js) |
@@ -56,7 +58,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.34 | `5f8982f` | Tela PICK UP: SÓ alarme fixo (pisca + som alto) até alguém sair da tela manualmente; sem Continuar nem Voltar automáticos. "Já escaneou": alerta até sair + clique em Entendi, como antes | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5f8982f/agencia-ml.user.js) |
 | 2.35 | `f6565e5` | Barra lateral (direita) com os 4 modos e nomes: Entregar Manual, Entregar por separação, Receber Prateleira Fixa, Receber Prateleira Manual. Trocar de modo = SEGURAR 1,5 s (toque rápido só avisa). Novo modo **Entregar por separação**: igual à Retirada, mas grava A = "A Marcado" (+ data em E e "Marcado — data (op) · QR cliente" em H). Requer Apps Script v11 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f6565e5/agencia-ml.user.js) |
 | 2.36 | `2e6cdb6` | Remove o modo "Entregar por separação". "Entregar Manual" vira **Retirar para cliente**. Na tela "Identifique o pacote" (QR do cliente lido) grava na planilha o QR em H **e A = "A Marcado"** + linha "A Marcado — data/hora" em H; no fim da entrega continua marcando *Retirado. Barra lateral com 3 modos (segurar 1,5 s). Requer Apps Script v12 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2e6cdb6/agencia-ml.user.js) |
-| 2.37 | `f71011f` | Correção do QR/A Marcado: o envio na identificação agora vale de novo mesmo que uma versão anterior já tenha enviado o mesmo pacote+QR (antes ficava bloqueado por 6 h e não marcava). Se o pacote é identificado SEM QR do cliente, aparece o aviso "Sem QR do cliente: NÃO marquei A Marcado" (espera 2,5 s pelo QR antes de avisar). Requer Apps Script v12 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml.user.js) |
+| 2.37 | `f71011f` | Correção do QR/A Marcado: o envio na identificação agora vale de novo mesmo que uma versão anterior já tenha enviado o mesmo pacote+QR (antes ficava bloqueado por 6 h e não marcava). Se o pacote é identificado SEM QR do cliente, aparece o aviso "Sem QR do cliente: NÃO marquei A Marcado" (espera 2,5 s pelo QR antes de avisar). Requer Apps Script v12 (ATUAL · ESTÁVEL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -97,7 +99,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.32 | `5f8982f` | Igual ao celular 2.34 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/5f8982f/agencia-ml-pc.user.js) |
 | 1.33 | `f6565e5` | Igual ao celular 2.35 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f6565e5/agencia-ml-pc.user.js) |
 | 1.34 | `2e6cdb6` | Igual ao celular 2.36 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2e6cdb6/agencia-ml-pc.user.js) |
-| 1.35 | `f71011f` | Igual ao celular 2.37 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml-pc.user.js) |
+| 1.35 | `f71011f` | Igual ao celular 2.37 (ATUAL · ESTÁVEL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
