@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.37.0
+// @version      2.38.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -61,6 +61,7 @@
   var operador = getV('operador', '') || 'ML Places';   // sem pedir nome; troque pelo menu se quiser
   var urlScript = getV('url', URL_PADRAO);
   var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
+  var drop = getV('drop', false) === true;   // modo DROP OFF / DEVOLUCAO / TROCA: so abre a camera do ML; o script nao grava nada
   var funcao = getV('funcao', 'armazenagem') === 'retirada' ? 'retirada' : 'armazenagem';   // armazenagem: guarda o pacote na prateleira | retirada: mostra a prateleira do pacote
   var URL_CONSULTA_PADRAO = 'https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec';   // script SO DE LEITURA (consulta)
   var urlConsulta = getV('urlConsulta', URL_CONSULTA_PADRAO);
@@ -177,7 +178,7 @@
   barra.style.cssText = 'position:fixed;right:0;top:calc(50% + 50px);z-index:2147483645;display:flex;flex-direction:column;gap:6px;padding:6px 4px 6px 6px;background:rgba(255,255,255,.88);border:1px solid #ccc;border-right:0;border-radius:14px 0 0 14px;box-shadow:0 2px 10px rgba(0,0,0,.3);width:112px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none';
   barra.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
   var HOLD_MS = 1500;
-  [['retirada', '🧑', 'Retirar para cliente'], ['fixa', '📍', 'Receber Prateleira Fixa'], ['manual', '✍', 'Receber Prateleira Manual']].forEach(function (b) {
+  [['retirada', '🧑', 'Retirar para cliente'], ['fixa', '📍', 'Receber Prateleira Fixa'], ['manual', '✍', 'Receber Prateleira Manual'], ['drop', '📦', 'Drop off / Devolução / Troca']].forEach(function (b) {
     var e = document.createElement('div'); e.setAttribute('data-modo', b[0]);
     e.style.cssText = 'position:relative;overflow:hidden;border-radius:10px;border:2px solid #aaa;padding:6px 6px;font:700 11px/1.2 system-ui,Arial,sans-serif;text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center;gap:4px';
     var fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,152,0,.55);pointer-events:none';
@@ -230,12 +231,13 @@
   });
   chipL.addEventListener('click', function () { if (lista.style.display === 'block') lista.style.display = 'none'; else { card.style.display = 'none'; desenharLista(); lista.style.display = 'block'; } });
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
-  function ehManual() { return funcao === 'armazenagem' && modo === 'alternado'; }   // modo MANUAL: bipa pacote e depois prateleira, sem depender da tela do ML
+  function ehManual() { return !drop && funcao === 'armazenagem' && modo === 'alternado'; }   // modo MANUAL: bipa pacote e depois prateleira, sem depender da tela do ML
   function desenharChip() {
-    var uso = funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
+    var uso = drop ? 'drop' : funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
     Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#2d3277' : '#fff'; chipBtn[k].style.color = on ? '#fff' : '#2d3277'; chipBtn[k].style.borderColor = on ? '#2d3277' : '#aaa'; });
     chipM.style.display = 'none';
-    if (funcao === 'retirada') { chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
+    if (drop) { chipTxt.textContent = '📦 DROP OFF / DEVOLUÇÃO / TROCA (sem gravar)'; chipX.style.display = 'none'; chip.style.background = '#e8590c'; }
+    else if (funcao === 'retirada') { chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
     else if (modo === 'alternado') { chipTxt.textContent = 'bipe o pacote → bipe a prateleira'; chipX.style.display = 'none'; chip.style.background = '#1864ab'; }
     else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
       chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277'; }
@@ -248,19 +250,21 @@
   function lembrarScanner() { try { if (/^\/operations\/scanner/.test(location.pathname)) setV('urlScanner', location.pathname + location.search); } catch (e) {} }
   lembrarScanner(); setInterval(lembrarScanner, 1500);
   function irParaBipagem() {
+    if (drop) { if (location.pathname === '/operations/scanner' && /[?&]external_device=false/.test(location.search)) return; setTimeout(function () { location.href = location.origin + '/operations/scanner?external_device=false'; }, 250); return; }   // DROP OFF: sempre a tela da camera
     if (/^\/operations\/scanner/.test(location.pathname)) return;   // ja esta na bipagem
-    var quer = funcao === 'armazenagem' ? 'true' : 'false', alvo = '';
+    var quer = (funcao === 'armazenagem' && !drop) ? 'true' : 'false', alvo = '';
     try { alvo = String(getV('urlScanner', '') || ''); } catch (e) {}
     if (!/^\/operations\/scanner/.test(alvo)) alvo = '/operations/scanner?external_device=' + quer;
     else if (/([?&]external_device=)(true|false)/.test(alvo)) alvo = alvo.replace(/([?&]external_device=)(true|false)/, '$1' + quer);
     setTimeout(function () { location.href = location.origin + alvo; }, 250);
   }
   function setModoUso(k) {   // os 3 botoes: retirada | armazenar fixa (usa a tela do ML) | manual (so o script, sem a tela do ML)
-    if (k === 'retirada') { funcao = 'retirada'; } else { funcao = 'armazenagem'; modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); }
+    drop = k === 'drop'; setV('drop', drop);
+    if (k === 'retirada') { funcao = 'retirada'; } else { funcao = 'armazenagem'; if (k !== 'drop') { modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); } }
     setV('funcao', funcao);
     if (modoEscolha || pendente) fecharPainel();
     card.style.display = 'none'; _consSeq++; _leitorVisto = []; _leitorUrlTs = 0; desenharChip();
-    toast(k === 'retirada' ? 'RETIRAR PARA CLIENTE: bipe o pacote para ver a prateleira' : k === 'fixa' ? 'RECEBER PRATELEIRA FIXA: escolha a prateleira e bipe os pacotes' : 'RECEBER PRATELEIRA MANUAL: bipe o pacote e depois a prateleira', 'env');
+    toast(k === 'retirada' ? 'RETIRAR PARA CLIENTE: bipe o pacote para ver a prateleira' : k === 'drop' ? 'DROP OFF / DEVOLUÇÃO / TROCA: câmera aberta (o script não grava nada)' : k === 'fixa' ? 'RECEBER PRATELEIRA FIXA: escolha a prateleira e bipe os pacotes' : 'RECEBER PRATELEIRA MANUAL: bipe o pacote e depois a prateleira', 'env');
     if (k === 'retirada') getJson(urlConsulta + (urlConsulta.indexOf('?') >= 0 ? '&' : '?') + 'ping=1', function () {});   // acorda o script
     if (k !== 'manual') irParaBipagem();   // manual nao precisa da tela de bipagem do ML
   }
@@ -446,7 +450,7 @@
   function fecharPainelSemFoco() { pendente = null; painel.style.display = 'none'; elIn.value = ''; }
 
   document.addEventListener('keydown', function (e) {
-    if (!ativo) return;
+    if (!ativo || drop) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     // Painel aberto: este script assume o teclado (o foco do ML pode "roubar" as teclas)
@@ -499,7 +503,7 @@
   var ultimoCod = '', ultimoCodTs = 0, diag = !!getV('diag2', true);
   function onCodigo(cod, fonte) {
     cod = String(cod || '').trim();
-    if (!ativo || !cod || ehManual()) return;
+    if (!ativo || drop || !cod || ehManual()) return;
     if (funcao === 'retirada') { if (regCliente(cod, fonte)) return; if (fonte === 'camera') rawLog(cod); }
     var agora = Date.now();
     var chave = cod + '|' + shelfAtual;
@@ -868,7 +872,7 @@
   function ajustarLeitor() {
     if (!autoLeitor || !ativo || ehManual()) return;
     var sw = achaInterruptorLeitor();
-    var quer = funcao === 'armazenagem';   // true = leitor externo ligado
+    var quer = funcao === 'armazenagem' && !drop;   // true = leitor externo ligado
     if (!sw) {   // sem o interruptor na tela: tenta pelo endereco (external_device=true|false), no maximo 1 vez a cada 20s
       var m = /([?&]external_device=)(true|false)/.exec(location.search);
       if (m && (m[2] === 'true') !== quer && /\/operations\/scanner/.test(location.pathname) && urlLeitorPermitido()) {
