@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2d3277">
+<title>Agência ML · Escolher modo</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f1f3f9;color:#222;min-height:100vh;display:flex;flex-direction:column}
+  header{background:#2d3277;color:#fff;padding:18px 16px;font-size:19px;font-weight:700;text-align:center}
+  main{flex:1;display:flex;flex-direction:column;gap:14px;padding:16px;max-width:560px;width:100%;margin:0 auto}
+  a.modo{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;border-radius:16px;padding:22px 18px;font-size:20px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.2);min-height:92px}
+  a.modo small{display:block;font-weight:400;font-size:13px;opacity:.92;margin-top:3px}
+  a.modo .ic{font-size:34px;flex:none}
+  .ret{background:#6f42c1}.fix{background:#2b8a3e}.man{background:#1864ab}.drp{background:#e8590c}
+  footer{padding:14px 16px 22px;font-size:12px;color:#555;text-align:center;line-height:1.5}
+</style>
+</head>
+<body>
+<header>Qual modo vou usar?</header>
+<main>
+  <a class="modo ret" href="https://places.mercadolivre.com.br/operations/scanner?external_device=false#bpd-modo=retirada"><span class="ic">🧑</span><span>Retirar para cliente<small>lê o QR do cliente e mostra a prateleira</small></span></a>
+  <a class="modo fix" href="https://places.mercadolivre.com.br/operations/scanner?external_device=true#bpd-modo=fixa"><span class="ic">📍</span><span>Receber Prateleira Fixa<small>escolhe a prateleira e bipa os pacotes</small></span></a>
+  <a class="modo man" href="https://places.mercadolivre.com.br/operations/scanner?external_device=true#bpd-modo=manual"><span class="ic">✍</span><span>Receber Prateleira Manual<small>bipa o pacote e depois a prateleira</small></span></a>
+  <a class="modo drp" href="https://places.mercadolivre.com.br/operations/scanner?external_device=false#bpd-modo=drop"><span class="ic">📦</span><span>Drop off / Devolução / Troca<small>abre a câmera; o script não grava nada</small></span></a>
+</main>
+<footer>Abre o Mercado Livre já no modo escolhido.<br>Precisa do script no celular 2.39+ ou no PC 1.37+. Dica: adicione esta página à tela inicial.</footer>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.38.0
+// @version      2.39.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -9,6 +9,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_openInTab
 // @grant        unsafeWindow
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
@@ -63,6 +64,16 @@
   var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
   var drop = getV('drop', false) === true;   // modo DROP OFF / DEVOLUCAO / TROCA: so abre a camera do ML; o script nao grava nada
   var funcao = getV('funcao', 'armazenagem') === 'retirada' ? 'retirada' : 'armazenagem';   // armazenagem: guarda o pacote na prateleira | retirada: mostra a prateleira do pacote
+  var _extra = false; try { _extra = sessionStorage.getItem('bpd-extra') === '1'; } catch (e) {}   // esta guia foi aberta pelo botao "Bipar + 1"
+  (function () {   // modo pelo endereco (pagina de escolha de modo): ...#bpd-modo=retirada|fixa|manual|drop  [&bpd-extra=1]
+    var m = /[#&]bpd-modo=(retirada|fixa|manual|drop)/.exec(location.hash), x = /[#&]bpd-extra=1/.test(location.hash);
+    if (!m && !x) return;
+    if (x) { _extra = true; try { sessionStorage.setItem('bpd-extra', '1'); } catch (e) {} }
+    if (m) { var k = m[1]; drop = k === 'drop'; setV('drop', drop);
+      if (k === 'retirada') funcao = 'retirada'; else { funcao = 'armazenagem'; if (k !== 'drop') { modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); } }
+      setV('funcao', funcao); }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  })();
   var URL_CONSULTA_PADRAO = 'https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec';   // script SO DE LEITURA (consulta)
   var urlConsulta = getV('urlConsulta', URL_CONSULTA_PADRAO);
   var HIST = (function () { var h = getV('hist', []); return Array.isArray(h) ? h : []; })();   // ultimos pacotes (so para consulta na tela)
@@ -194,6 +205,21 @@
     chipBtn[b[0]] = e; barra.appendChild(e);
   });
   document.body.appendChild(barra);
+  // botao "Bipar + 1": aparece na Retirada depois de ler o QR do cliente; abre uma NOVA guia (na frente) no scanner para ler mais um pacote
+  var btnMais = document.createElement('div'), _maisTs = 0;
+  btnMais.setAttribute('data-mais', '1'); btnMais.textContent = '➕ Bipar + 1';
+  btnMais.style.cssText = 'position:fixed;right:0;top:calc(50% - 10px);z-index:2147483645;display:none;width:112px;box-sizing:border-box;padding:10px 6px;background:#e8590c;color:#fff;border:2px solid #fff;border-right:0;border-radius:14px 0 0 14px;box-shadow:0 2px 10px rgba(0,0,0,.4);font:700 14px/1.2 system-ui,Arial,sans-serif;text-align:center;-webkit-user-select:none;user-select:none';
+  function abrirMais() {
+    var u = location.origin + '/operations/scanner?external_device=false#bpd-modo=retirada&bpd-extra=1';
+    try { if (typeof GM_openInTab === 'function') { GM_openInTab(u, { active: true, insert: true, setParent: true }); toast('Nova guia aberta: bipe o QR do cliente e o próximo pacote', 'env'); return; } } catch (e) {}
+    try { window.open(u, '_blank'); } catch (e) {}
+  }
+  btnMais.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); var a = Date.now(); if (a - _maisTs < 1500) return; _maisTs = a; abrirMais(); });
+  document.body.appendChild(btnMais);
+  function atualizarMais() { try { btnMais.style.display = (funcao === 'retirada' && !drop && abertas().length > 0) ? 'block' : 'none'; } catch (e) {} }
+  setInterval(atualizarMais, 1000);
+  // guia extra: fecha sozinha 8 s depois de gravar a retirada
+  function agendarFecharExtra() { if (!_extra) return; toast('Esta guia extra fecha em 8 s', 'mov'); setTimeout(function () { try { window.close(); } catch (e) {} }, 8000); }
   chipFn.style.display = 'none';
   chip.appendChild(chipFn); chip.appendChild(chipM); chip.appendChild(chipTxt); chipL.textContent = '📋'; chipL.style.cssText = 'padding:0 4px;font-size:15px'; chip.appendChild(chipF); chip.appendChild(chipL); chip.appendChild(chipX); document.body.appendChild(chip);
   // lista dos ultimos pacotes (so aparece ao tocar no 📋; nao pesa: guarda no maximo 40 e so desenha ao abrir)
@@ -233,6 +259,7 @@
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
   function ehManual() { return !drop && funcao === 'armazenagem' && modo === 'alternado'; }   // modo MANUAL: bipa pacote e depois prateleira, sem depender da tela do ML
   function desenharChip() {
+    try { atualizarMais(); } catch (e) {}
     var uso = drop ? 'drop' : funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
     Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#2d3277' : '#fff'; chipBtn[k].style.color = on ? '#fff' : '#2d3277'; chipBtn[k].style.borderColor = on ? '#2d3277' : '#aaa'; });
     chipM.style.display = 'none';
@@ -793,7 +820,7 @@
       if (j.bloqueado) { beep('warn'); mostrarCard('#e8590c', 'Pacote ' + cod + ' · ' + j.status, prat, 'status na planilha · não alterado'); return; }
       if (!j.encontrado) { beep('err'); mostrarCard('#c92a2a', 'Pacote ' + cod, 'NÃO ENCONTRADO', 'nao esta na planilha'); return; }
       try { setV('pend', null); } catch (e) {}
-      addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod + (cli ? ' · QR ' + cli : ' · sem QR do cliente'),
+      agendarFecharExtra(); addHist({ c: cod, p: prat, s: 'ret', k: 'ret' }); beep('ok'); mostrarCard('#1864ab', '✔ RETIRADO' + (j.dataRetirada ? ' · ' + j.dataRetirada : ''), prat, 'gravado na planilha · pacote ' + cod + (cli ? ' · QR ' + cli : ' · sem QR do cliente'),
         [{ txt: '↩ Desfazer (foi engano)', bg: 'rgba(255,255,255,.2)', cor: '#fff', fn: function (b2) { desfazer(cod, prat, b2); } }]);
     });
   }
