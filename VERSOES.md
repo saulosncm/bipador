@@ -62,7 +62,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.38 | `16fa06e` | 4º botão da barra "Drop off / Devolução / Troca": segurar 1,5 s abre o scanner com a câmera (external_device=false); o script não grava nada nesse modo | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/16fa06e/agencia-ml.user.js) |
 | 2.39 | `a773b09` | Modo pelo endereço (`#bpd-modo=retirada/fixa/manual/drop`, usado pela página https://saulosncm.github.io/bipador/modos.html); botão **➕ Bipar + 1** (Retirada, depois do QR do cliente): abre nova guia na frente no scanner com câmera; a guia extra fecha sozinha 8 s depois de gravar a retirada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a773b09/agencia-ml.user.js) |
 | 2.40 | `e1b311d` | A barra lateral passa a ter **um único botão "Voltar ao menu de modos"** (segurar 1,5 s abre https://saulosncm.github.io/bipador/modos.html). O modo é escolhido na página de modos; "Bipar + 1" e o fechamento da guia extra continuam | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e1b311d/agencia-ml.user.js) |
-| 2.41 | `cc34a0e` | Captura do QR do cliente reforçada (o Firefox não entrega o QR pela câmera): procura na URL da página, na página anterior, em chamadas feitas pela página (GET, FormData, WebSocket) e ignora as chamadas do próprio script. Se ainda não achar, grava um **diagnóstico** que aparece no 📋. O botão **➕ Bipar + 1** passa a aparecer também quando o pacote já foi identificado, mesmo sem QR (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cc34a0e/agencia-ml.user.js) |
+| 2.41 | `cc34a0e` | Captura do QR do cliente reforçada (o Firefox não entrega o QR pela câmera): procura na URL da página, na página anterior, em chamadas feitas pela página (GET, FormData, WebSocket) e ignora as chamadas do próprio script. Se ainda não achar, grava um **diagnóstico** que aparece no 📋. O botão **➕ Bipar + 1** passa a aparecer também quando o pacote já foi identificado, mesmo sem QR | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cc34a0e/agencia-ml.user.js) |
+| 2.42 | `7bdf5e2` | A guia extra do "Bipar + 1" fecha 3 s (antes 8 s) depois de gravar a retirada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/7bdf5e2/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -107,7 +108,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.36 | `16fa06e` | Igual ao celular 2.38 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/16fa06e/agencia-ml-pc.user.js) |
 | 1.37 | `a773b09` | Igual ao celular 2.39 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a773b09/agencia-ml-pc.user.js) |
 | 1.38 | `e1b311d` | Igual ao celular 2.40 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e1b311d/agencia-ml-pc.user.js) |
-| 1.39 | `cc34a0e` | Igual ao celular 2.41 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cc34a0e/agencia-ml-pc.user.js) |
+| 1.39 | `cc34a0e` | Igual ao celular 2.41 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cc34a0e/agencia-ml-pc.user.js) |
+| 1.40 | `7bdf5e2` | Igual ao celular 2.42 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/7bdf5e2/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
