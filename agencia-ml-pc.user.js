@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.38.0
+// @version      1.39.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -216,7 +216,10 @@
   }
   btnMais.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); var a = Date.now(); if (a - _maisTs < 1500) return; _maisTs = a; abrirMais(); });
   document.body.appendChild(btnMais);
-  function atualizarMais() { try { btnMais.style.display = (funcao === 'retirada' && !drop && abertas().length > 0) ? 'block' : 'none'; } catch (e) {} }
+  function atualizarMais() {   // aparece na Retirada com QR do cliente lido OU com pacote ja identificado (mesmo se o script nao pegou o QR)
+    try { var p = null; try { p = getV('pend', null); } catch (e) {}
+      var tem = abertas().length > 0 || !!(p && p.cod && Date.now() - p.ts < 30 * 60 * 1000);
+      btnMais.style.display = (funcao === 'retirada' && !drop && tem) ? 'block' : 'none'; } catch (e) {} }
   setInterval(atualizarMais, 1000);
   // guia extra: fecha sozinha 8 s depois de gravar a retirada
   function agendarFecharExtra() { if (!_extra) return; toast('Esta guia extra fecha em 8 s', 'mov'); setTimeout(function () { try { window.close(); } catch (e) {} }, 8000); }
@@ -239,6 +242,8 @@
       if (funcao === 'retirada' && (RAWS.length || REQS.length)) {
         h += '<div style="padding:6px 12px;background:#f1f3f5;color:#555;font-size:11px;border-top:1px solid #eee"><b>Diagnóstico</b>' + (RAWS.length ? '<br>Leituras da câmera: ' + RAWS.slice(-5).join(' | ').replace(/</g, '&lt;') : '') + (REQS.length ? '<br>Chamadas: ' + REQS.slice(-5).join(' | ').replace(/</g, '&lt;') : '') + '</div>';
       }
+      var dg = null; try { dg = getV('diagSem', null); } catch (e) {}
+      if (dg && Date.now() - dg.t < 6 * 3600 * 1000) h += '<div style="padding:6px 12px;background:#fff0f0;color:#862e2e;font-size:11px;border-top:1px solid #eee"><b>Diagnóstico: QR não encontrado</b> (' + new Date(dg.t).toLocaleTimeString().slice(0, 5) + ')<br>página: ' + String(dg.p).replace(/</g, '&lt;') + '<br>veio de: ' + String(dg.ref || '-').replace(/</g, '&lt;') + '<br>chamadas: ' + (dg.res || []).join(' | ').replace(/</g, '&lt;') + '<br>armazenamento com QR: ' + ((dg.st || []).join(', ') || 'nenhum') + '</div>';
       h += '<div style="padding:7px 12px;background:#e7f5ff;color:#1864ab;font-weight:700;border-top:1px solid #eee">Últimos pacotes</div>';
     }
     if (!HIST.length) h += '<div style="padding:14px;color:#666">Nenhum pacote ainda.</div>';
@@ -579,16 +584,20 @@
         (r || []).forEach(function (b) { window.dispatchEvent(new CustomEvent('bpd-codigo', { detail: String(b.rawValue || '') })); }); return r; }); };
       BD.prototype.__bpd = true;
     } + ')();(' + function () {   // rede: acha codigo de pacote (11 digitos) em chamadas ao proprio ML Places
+      function txtBody(b) { try { if (typeof b === 'string') return b; if (b instanceof URLSearchParams) return b.toString(); if (b instanceof FormData) { var o = []; b.forEach(function (v, k) { if (typeof v === 'string') o.push(k + '=' + v); }); return o.join('&'); } } catch (e) {} return ''; }
       function acha(url, body) {
         try {
-          url = String(url && url.url ? url.url : url);
+          url = String(url && url.url ? url.url : url); body = txtBody(body);
           if (/melidata|metrics|analytics|\.(js|css|png|svg|woff2?)(\?|$)/i.test(url)) return;
           var txt = url.split('?')[0] + ' ' + (typeof body === 'string' ? body : '');
           var m = txt.match(/(?:^|\D)(\d{11})(?!\d)/);
-          var q = (url + ' ' + (typeof body === 'string' ? body : '')).match(/(?:^|[^A-Za-z0-9])([A-Z]{3,6}\.\d{4,8})(?![A-Za-z0-9])/);
+          var full = url + ' ' + body; try { full = decodeURIComponent(full); } catch (e) {}
+          var q = full.match(/(?:^|[^A-Za-z0-9])([A-Z]{3,6}\.\d{4,8})(?![A-Za-z0-9])/);
           window.dispatchEvent(new CustomEvent('bpd-rede', { detail: JSON.stringify({ u: url.split('?')[0].slice(-70), c: m ? m[1] : '', q: q ? q[1] : '' }) }));
         } catch (e) {}
       }
+      try { var wsS = WebSocket.prototype.send; WebSocket.prototype.send = function (d) { acha('ws', d); return wsS.apply(this, arguments); }; } catch (e) {}
+      try { var sb = navigator.sendBeacon; if (sb) navigator.sendBeacon = function (u, d) { acha(u, d); return sb.apply(this, arguments); }; } catch (e) {}
       var f = window.fetch; if (f) window.fetch = function (a, o) { acha(a, o && o.body); return f.apply(this, arguments); };
       var op = XMLHttpRequest.prototype.open, sd = XMLHttpRequest.prototype.send;
       XMLHttpRequest.prototype.open = function (m, u) { this.__bu = u; return op.apply(this, arguments); };
@@ -597,13 +606,39 @@
     document.documentElement.appendChild(sc); sc.remove();
   } catch (e) {}
 
+  // ---- QR do cliente por OUTROS caminhos (nao dependem da camera nem da injecao na pagina) ----
+  function decTxt(t) { t = String(t || ''); try { t = decodeURIComponent(t); } catch (e) {} return t; }
+  function acharQrEm(t) { if (/script\.google(usercontent)?\.com/.test(String(t))) return ''; var m = decTxt(t).match(RE_CLIENTE); return m ? m[1] : ''; }   // ignora as chamadas do proprio script (Apps Script)
+  function varrerFora() {   // endereco da pagina, pagina anterior e chamadas feitas pela pagina (so as recentes) -> {q, ts} ou null
+    if (funcao !== 'retirada' || !ativo) return null;
+    var t0 = 0; try { t0 = performance.timeOrigin || 0; } catch (e) {}
+    var q = acharQrEm(location.href) || acharQrEm(document.referrer); if (q) return { q: q, ts: t0 };
+    try { var es = performance.getEntriesByType('resource'), n = performance.now();
+      for (var i = es.length - 1; i >= 0 && i > es.length - 80; i--) { if (n - es[i].startTime > 90000) break; q = acharQrEm(es[i].name); if (q) return { q: q, ts: t0 + es[i].startTime }; } } catch (e) {}
+    return null;
+  }
+  function capturaFora(orig) {   // so registra se a leitura e MAIS NOVA que o ultimo registro desse mesmo QR (evita duplicar)
+    var r = varrerFora(); if (!r) return; syncRets();
+    var ult = 0; RETS.forEach(function (x) { if (x.q === r.q && x.t > ult) ult = x.t; });
+    if (r.ts && r.ts <= ult + 500) return;
+    regCliente(r.q, orig || 'url');
+  }
+  try { new PerformanceObserver(function (l) { if (funcao !== 'retirada' || !ativo) return; l.getEntries().forEach(function (e) { var q = acharQrEm(e.name); if (q) regCliente(q, 'rede'); }); }).observe({ type: 'resource' }); } catch (e) {}
+  setTimeout(function () { capturaFora('url'); }, 900); setTimeout(function () { capturaFora('url'); }, 3000);
+  function diagSemQr() {   // guarda o que a pagina mostrava quando nao achou o QR (aparece no 📋)
+    try {
+      var nomes = []; try { var es = performance.getEntriesByType('resource'); es.slice(-8).forEach(function (e) { nomes.push(String(e.name).replace(/^https?:\/\/[^/]+/, '').slice(0, 70)); }); } catch (e) {}
+      var st = []; try { [sessionStorage, localStorage].forEach(function (S, ix) { for (var i = 0; i < S.length; i++) { var k = S.key(i); if (/^bipador-ml-/.test(k)) continue; var v = S.getItem(k) || ''; if (RE_CLIENTE.test(decTxt(v))) st.push((ix ? 'L:' : 'S:') + k.slice(0, 30)); } }); } catch (e) {}
+      setV('diagSem', { t: Date.now(), p: location.pathname + location.search.slice(0, 50), ref: String(document.referrer).replace(/^https?:\/\/[^/]+/, '').slice(0, 50), res: nomes, st: st, raws: RAWS.slice(-3) });
+    } catch (e) {}
+  }
   function acharCodigoNaTela() {
     if (!document.querySelector('video')) return;
     var m = (location.href.match(/\d{8,15}/) || [])[0];
     if (m) onCodigo(m, 'url');
   }
   var _ultUrl = location.href;
-  setInterval(function () { if (location.href !== _ultUrl) { _ultUrl = location.href; acharCodigoNaTela(); } }, 400);
+  setInterval(function () { if (location.href !== _ultUrl) { _ultUrl = location.href; acharCodigoNaTela(); capturaFora('url'); } }, 400);
   new MutationObserver(function (muts) {
     if (!document.querySelector('video')) return;
     for (var i = 0; i < muts.length; i++) for (var j = 0; j < muts[i].addedNodes.length; j++) {
@@ -713,8 +748,8 @@
     var q = ''; syncRets();
     for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].pk === pk && RETS[i].st === 'aberta') { q = RETS[i].q; break; }
     if (!q) {   // QR do cliente ainda nao ligado a este pacote: espera um pouco e, se continuar sem, avisa
-      if (tentativa === 0 && !_semQr[pk]) { _semQr[pk] = 1; setTimeout(function () { try { vincularRet(pk); } catch (e) {} enviarQr(pk, 0); }, 2500); }
-      else if (_semQr[pk]) { delete _semQr[pk]; toast('⚠ Sem QR do cliente neste pacote: NÃO marquei "A Marcado" (leia o QR do cliente antes)', 'mov'); }
+      if (tentativa === 0 && !_semQr[pk]) { _semQr[pk] = 1; setTimeout(function () { try { capturaFora('busca'); vincularRet(pk); } catch (e) {} enviarQr(pk, 0); }, 2500); }
+      else if (_semQr[pk]) { delete _semQr[pk]; diagSemQr(); toast('⚠ Sem QR do cliente neste pacote: NÃO marquei "A Marcado" (leia o QR do cliente antes)', 'mov'); }
       return;
     }
     delete _semQr[pk];
