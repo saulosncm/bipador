@@ -59,7 +59,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.35 | `f6565e5` | Barra lateral (direita) com os 4 modos e nomes: Entregar Manual, Entregar por separação, Receber Prateleira Fixa, Receber Prateleira Manual. Trocar de modo = SEGURAR 1,5 s (toque rápido só avisa). Novo modo **Entregar por separação**: igual à Retirada, mas grava A = "A Marcado" (+ data em E e "Marcado — data (op) · QR cliente" em H). Requer Apps Script v11 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f6565e5/agencia-ml.user.js) |
 | 2.36 | `2e6cdb6` | Remove o modo "Entregar por separação". "Entregar Manual" vira **Retirar para cliente**. Na tela "Identifique o pacote" (QR do cliente lido) grava na planilha o QR em H **e A = "A Marcado"** + linha "A Marcado — data/hora" em H; no fim da entrega continua marcando *Retirado. Barra lateral com 3 modos (segurar 1,5 s). Requer Apps Script v12 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2e6cdb6/agencia-ml.user.js) |
 | 2.37 | `f71011f` | Correção do QR/A Marcado: o envio na identificação agora vale de novo mesmo que uma versão anterior já tenha enviado o mesmo pacote+QR (antes ficava bloqueado por 6 h e não marcava). Se o pacote é identificado SEM QR do cliente, aparece o aviso "Sem QR do cliente: NÃO marquei A Marcado" (espera 2,5 s pelo QR antes de avisar). Requer Apps Script v12 (ESTÁVEL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml.user.js) |
-| 2.38 | `16fa06e` | 4º botão da barra "Drop off / Devolução / Troca": segurar 1,5 s abre o scanner com a câmera (external_device=false); o script não grava nada nesse modo (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/16fa06e/agencia-ml.user.js) |
+| 2.38 | `16fa06e` | 4º botão da barra "Drop off / Devolução / Troca": segurar 1,5 s abre o scanner com a câmera (external_device=false); o script não grava nada nesse modo | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/16fa06e/agencia-ml.user.js) |
+| 2.39 | `a773b09` | Modo pelo endereço (`#bpd-modo=retirada/fixa/manual/drop`, usado pela página https://saulosncm.github.io/bipador/modos.html); botão **➕ Bipar + 1** (Retirada, depois do QR do cliente): abre nova guia na frente no scanner com câmera; a guia extra fecha sozinha 8 s depois de gravar a retirada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a773b09/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -101,7 +102,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.33 | `f6565e5` | Igual ao celular 2.35 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f6565e5/agencia-ml-pc.user.js) |
 | 1.34 | `2e6cdb6` | Igual ao celular 2.36 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/2e6cdb6/agencia-ml-pc.user.js) |
 | 1.35 | `f71011f` | Igual ao celular 2.37 (ESTÁVEL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml-pc.user.js) |
-| 1.36 | `16fa06e` | Igual ao celular 2.38 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/16fa06e/agencia-ml-pc.user.js) |
+| 1.36 | `16fa06e` | Igual ao celular 2.38 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/16fa06e/agencia-ml-pc.user.js) |
+| 1.37 | `a773b09` | Igual ao celular 2.39 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a773b09/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
