@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.39.0
+// @version      2.40.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -184,20 +184,20 @@
   chipM.style.cssText = 'background:rgba(255,255,255,.22);border-radius:10px;padding:2px 8px';
   chipF.style.cssText = 'background:#e8590c;border-radius:10px;padding:2px 8px;display:none';
   chipX.textContent = '✕'; chipX.style.cssText = 'padding:0 4px;opacity:.8';
-  // BARRA LATERAL com os 4 modos (nomes visiveis). Para trocar de modo: SEGURAR o botao por 1,5 s (toque rapido nao troca).
+  // BARRA LATERAL: so o botao 'Voltar ao menu de modos' (SEGURAR 1,5 s; toque rapido nao faz nada). O modo e escolhido na pagina modos.html
   var barra = document.createElement('div'), chipBtn = {};
   barra.style.cssText = 'position:fixed;right:0;top:calc(50% + 50px);z-index:2147483645;display:flex;flex-direction:column;gap:6px;padding:6px 4px 6px 6px;background:rgba(255,255,255,.88);border:1px solid #ccc;border-right:0;border-radius:14px 0 0 14px;box-shadow:0 2px 10px rgba(0,0,0,.3);width:112px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none';
   barra.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
-  var HOLD_MS = 1500;
-  [['retirada', '🧑', 'Retirar para cliente'], ['fixa', '📍', 'Receber Prateleira Fixa'], ['manual', '✍', 'Receber Prateleira Manual'], ['drop', '📦', 'Drop off / Devolução / Troca']].forEach(function (b) {
+  var HOLD_MS = 1500, URL_MENU = 'https://saulosncm.github.io/bipador/modos.html';   // unico botao da barra: volta para a pagina de escolha de modo (segurar 1,5 s)
+  [['menu', '🏠', 'Voltar ao menu de modos']].forEach(function (b) {
     var e = document.createElement('div'); e.setAttribute('data-modo', b[0]);
     e.style.cssText = 'position:relative;overflow:hidden;border-radius:10px;border:2px solid #aaa;padding:6px 6px;font:700 11px/1.2 system-ui,Arial,sans-serif;text-align:center;min-height:40px;display:flex;align-items:center;justify-content:center;gap:4px';
     var fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,152,0,.55);pointer-events:none';
     var tx = document.createElement('span'); tx.style.cssText = 'position:relative;pointer-events:none'; tx.textContent = b[1] + ' ' + b[2];
     e.appendChild(fill); e.appendChild(tx);
     var tm = null;
-    function parar(curto) { if (tm) { clearTimeout(tm); tm = null; fill.style.transition = 'none'; fill.style.width = '0'; if (curto) toast('Segure ' + (HOLD_MS / 1000).toString().replace('.', ',') + ' s para trocar de modo', 'mov'); } }
-    function iniciar(ev) { ev.preventDefault(); ev.stopPropagation(); if (tm) return; fill.style.transition = 'none'; fill.style.width = '0'; void fill.offsetWidth; fill.style.transition = 'width ' + HOLD_MS + 'ms linear'; fill.style.width = '100%'; tm = setTimeout(function () { tm = null; fill.style.transition = 'none'; fill.style.width = '0'; setModoUso(b[0]); }, HOLD_MS); }
+    function parar(curto) { if (tm) { clearTimeout(tm); tm = null; fill.style.transition = 'none'; fill.style.width = '0'; if (curto) toast('Segure ' + (HOLD_MS / 1000).toString().replace('.', ',') + ' s para voltar ao menu', 'mov'); } }
+    function iniciar(ev) { ev.preventDefault(); ev.stopPropagation(); if (tm) return; fill.style.transition = 'none'; fill.style.width = '0'; void fill.offsetWidth; fill.style.transition = 'width ' + HOLD_MS + 'ms linear'; fill.style.width = '100%'; tm = setTimeout(function () { tm = null; fill.style.transition = 'none'; fill.style.width = '0'; if (b[0] === 'menu') { location.href = URL_MENU; return; } setModoUso(b[0]); }, HOLD_MS); }
     e.addEventListener('pointerdown', iniciar);
     e.addEventListener('pointerup', function (ev) { ev.stopPropagation(); parar(true); });
     e.addEventListener('pointercancel', function () { parar(false); });
