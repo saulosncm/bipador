@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.44.0
+// @version      2.45.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -1108,8 +1108,61 @@
     ler();
     return mapa;
   }
-  async function verificacaoSemPrateleira() {
-    if (_verRodando) return; _verRodando = true; btnVer.style.display = 'none';
+  // Filtro da tela de Estoque: a verificacao so vale para "Para compradores" (nao para "Para coleta")
+  function filtroCompradores() {
+    var chipDe = function (rotulo) {
+      var melhor = null;
+      for (var el of document.querySelectorAll('body *')) {
+        if (!el.children || el.closest('#bpd-captura')) continue;
+        var t = (el.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (t !== rotulo) continue;
+        if (!melhor || melhor.contains(el)) melhor = el;   // o mais interno
+      }
+      if (!melhor) return null;
+      for (var i = 0; i < 3 && melhor.parentElement; i++) {   // sobe enquanto o pai e so o proprio botao
+        var p = melhor.parentElement;
+        if ((p.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase() === rotulo) melhor = p; else break;
+      }
+      return melhor;
+    };
+    var marcado = function (el) {
+      var n = el;
+      for (var i = 0; i < 4 && n; i++, n = n.parentElement) {
+        var a = [n.getAttribute('aria-pressed'), n.getAttribute('aria-selected'), n.getAttribute('aria-checked'), n.getAttribute('aria-current')];
+        if (a.indexOf('true') >= 0 || a.indexOf('page') >= 0) return true;
+        if (a.indexOf('false') >= 0) return false;
+        var c = String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className || '');
+        if (/(^|[-_\s])(selected|active|checked|current|is-on)([-_\s]|$)/i.test(c)) return true;
+        if (n.querySelector && n.querySelector('input:checked')) return true;
+      }
+      return null;
+    };
+    var lum = function (cor) { var m = String(cor).match(/[\d.]+/g) || []; if (m.length < 3) return 1; if (m.length > 3 && Number(m[3]) === 0) return 1; return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; };
+    var estilo = function (el) { var s = getComputedStyle(el); return { bg: lum(s.backgroundColor), fg: lum(s.color), peso: Number(s.fontWeight) || 400, borda: s.borderTopColor + s.borderTopWidth }; };
+    var cC = chipDe('para coleta'), cP = chipDe('para compradores');
+    if (!cP) return 'ausente';
+    var mP = marcado(cP), mC = cC ? marcado(cC) : null;
+    if (mP === true && mC !== true) return 'ok';
+    if (mC === true && mP !== true) return 'coleta';
+    if (mP === true && mC === true) return 'indef';
+    if (!cC) return 'indef';
+    var eP = estilo(cP), eC = estilo(cC);   // sem atributo: o botao selecionado e o que tem fundo mais escuro / texto mais forte
+    if (Math.abs(eP.bg - eC.bg) > 0.15) return eP.bg < eC.bg ? 'ok' : 'coleta';
+    if (eP.peso !== eC.peso) return eP.peso > eC.peso ? 'ok' : 'coleta';
+    if (eP.borda !== eC.borda) return 'indef';
+    return 'indef';
+  }
+  async function verificacaoSemPrateleira(ignorarFiltro) {
+    if (_verRodando) return;
+    if (ignorarFiltro !== true) {
+      var fl = filtroCompradores();
+      if (fl !== 'ok') {
+        beep('err');
+        toast(fl === 'coleta' ? '⚠ O filtro "Para coleta" está ativo. Selecione "Para compradores" e verifique de novo. NÃO enviei nada.' : fl === 'ausente' ? '⚠ Não achei o filtro "Para compradores" nesta tela. NÃO enviei nada. (Menu do Tampermonkey: "Verificação ignorando o filtro")' : '⚠ Não consegui confirmar que "Para compradores" está selecionado. Selecione esse filtro e tente de novo. NÃO enviei nada.', 'err');
+        return;
+      }
+    }
+    _verRodando = true; btnVer.style.display = 'none';
     var painel = document.createElement('div'); painel.id = 'bpd-captura';
     painel.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;z-index:2147483647;background:#111;color:#fff;padding:14px;border-radius:12px;font-family:Arial;font-size:16px;text-align:center;box-shadow:0 4px 14px #0008;white-space:pre-line';
     painel.textContent = 'Lendo a lista...'; document.body.appendChild(painel);
@@ -1155,6 +1208,7 @@
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Função: Armazenagem / Retirada', function () { trocarFuncao(); });
     GM_registerMenuCommand('Verificação de pacote sem prateleira (agora)', function () { verificacaoSemPrateleira(); });
+    GM_registerMenuCommand('Verificação ignorando o filtro (use só se o aviso do filtro estiver errado)', function () { verificacaoSemPrateleira(true); });
     GM_registerMenuCommand('Ligar/Desligar retirar automático ao fim da entrega', function () { autoRet = !autoRet; setV('autoRet', autoRet); toast('Retirar automático: ' + (autoRet ? 'LIGADO' : 'DESLIGADO (volta o botão RETIRAR)')); });
     GM_registerMenuCommand('Ligar/Desligar confirmar antes de gravar a verificação', function () { confirmarVer = !confirmarVer; setV('confirmarVer', confirmarVer); toast('Confirmar antes de gravar: ' + (confirmarVer ? 'LIGADO' : 'DESLIGADO')); });
     GM_registerMenuCommand('URL do script de consulta (retirada)', function () { var u = window.prompt('URL do script de consulta (/exec):', urlConsulta); if (u && u.trim()) { urlConsulta = u.trim(); setV('urlConsulta', urlConsulta); } });
