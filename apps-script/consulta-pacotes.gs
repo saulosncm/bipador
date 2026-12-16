@@ -6,6 +6,7 @@
  *  ?qr=COD&cliente=ABCD.123456&op=NOME[&marcar=1] -> registra na coluna H "QR cliente ABCD.123456 — data (op)" assim que o QR do cliente e ligado ao pacote. Com marcar=1 tambem grava A = "A Marcado" e a linha "A Marcado — data (op)" em H (so se A estiver vazia; ignora se ja retirado/marcado ou se a mesma linha ja existe)
  *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa E, tira a ultima linha "Retirado" de H; A volta a "A Marcado" se ja tinha sido marcado, senao fica vazia; so se A for "*Retirado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
+ * v13: na verificacao, a linha duplicada SEM prateleira de um pacote que ja tem prateleira (ou status) em outra linha deixa de receber "Registrado sem prateleira".
  * Unica exclusao: na verificacao (POST verificar), a linha SEM prateleira e SEM status que saiu da lista do ML e removida. Linhas com prateleira ou status nunca sao tocadas.
  */
 const SHEET_ID = '1XZgj3q49fk8fq6MS2dsBKo-9i81dP03uMW_m40Nd6D8';
@@ -182,6 +183,7 @@ function _verificar(d, abaTeste) {
     const linhas = ultima >= 2 ? aba.getRange(2, 1, ultima - 1, COL_MOVIMENTACOES).getValues() : [];
 
     const existentes = new Set();      // codigos que ja tem alguma linha
+    const jaTemOutra = new Set();      // codigos que tem prateleira ou status em ALGUMA linha (a linha duplicada sem prateleira dele nao e pendente)
     const semPrat = [];                // linhas sem prateleira e sem status: {r, cod, h}
     let comPrat = 0, comStatus = 0;
     linhas.forEach(function (l, i) {
@@ -189,8 +191,8 @@ function _verificar(d, abaTeste) {
       if (!RE_COD.test(cod)) return;
       existentes.add(cod);
       const st = String(l[COL_STATUS - 1] || '').trim(), pr = String(l[COL_PRATELEIRA - 1] || '').trim();
-      if (st) { if (mapa.has(cod)) comStatus++; return; }
-      if (pr) { if (mapa.has(cod)) comPrat++; return; }
+      if (st) { jaTemOutra.add(cod); if (mapa.has(cod)) comStatus++; return; }
+      if (pr) { jaTemOutra.add(cod); if (mapa.has(cod)) comPrat++; return; }
       semPrat.push({ r: i + 2, cod: cod, h: String(l[COL_MOVIMENTACOES - 1] || '') });
     });
 
@@ -206,6 +208,7 @@ function _verificar(d, abaTeste) {
 
     // 1) ja na planilha, sem prateleira, ainda na lista do ML
     semPrat.forEach(function (x) {
+      if (mapa.has(x.cod) && jaTemOutra.has(x.cod)) return;   // duplicata sem prateleira de um pacote que ja tem prateleira em outra linha: nao marca como pendente (v13)
       if (mapa.has(x.cod)) {
         let h = x.h; const data = mapa.get(x.cod);
         if (data && h.indexOf('Pacote deu entrada ' + data) < 0) h = add(h, 'Pacote deu entrada ' + data);

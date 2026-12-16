@@ -118,7 +118,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 12** (13/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 12** (13/12/2026); a v13 está no repositório aguardando você implantar. Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
@@ -127,6 +127,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
   - v10: `?qr=PACOTE&cliente=ABCD.123456&op=NOME` grava em H "QR cliente ABCD.123456 — data (op)" assim que o pacote é identificado (não muda o status; ignora se já retirado ou linha repetida)
   - v11: (substituída pela v12) `?retirar=...&marcar=1` do modo Entregar por separação
   - v12: `?qr=PACOTE&cliente=...&op=...&marcar=1` grava também A = "A Marcado" e a linha "A Marcado — data (op)" em H (só se A estiver vazia); `?retirar` aceita A vazia ou "A Marcado" e vira *Retirado; `?desfazer` volta para "A Marcado" se o pacote já tinha sido marcado
+  - v13 (PENDENTE de implantar por você; a implantada continua a v12): na verificação, a linha duplicada SEM prateleira de um pacote que já tem prateleira ou status em outra linha deixa de receber "Registrado sem prateleira" (evita falso pendente). Nunca apaga prateleira; remoção de linha sem prateleira fora da lista continua igual
   - v6/v7: `doPost` → verificação de pacote sem prateleira (simulação; trava de lista incompleta)
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
