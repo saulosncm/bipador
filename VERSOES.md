@@ -64,7 +64,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.40 | `e1b311d` | A barra lateral passa a ter **um único botão "Voltar ao menu de modos"** (segurar 1,5 s abre https://saulosncm.github.io/bipador/modos.html). O modo é escolhido na página de modos; "Bipar + 1" e o fechamento da guia extra continuam | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e1b311d/agencia-ml.user.js) |
 | 2.41 | `cc34a0e` | Captura do QR do cliente reforçada (o Firefox não entrega o QR pela câmera): procura na URL da página, na página anterior, em chamadas feitas pela página (GET, FormData, WebSocket) e ignora as chamadas do próprio script. Se ainda não achar, grava um **diagnóstico** que aparece no 📋. O botão **➕ Bipar + 1** passa a aparecer também quando o pacote já foi identificado, mesmo sem QR | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cc34a0e/agencia-ml.user.js) |
 | 2.42 | `7bdf5e2` | A guia extra do "Bipar + 1" fecha 3 s (antes 8 s) depois de gravar a retirada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/7bdf5e2/agencia-ml.user.js) |
-| 2.43 | `9e12999` | Modo Fixa sem prateleira escolhida: tela grande com todas as prateleiras (2 colunas); depois de escolher, vira uma faixa média no topo com o nome (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9e12999/agencia-ml.user.js) |
+| 2.43 | `9e12999` | Modo Fixa sem prateleira escolhida: tela grande com todas as prateleiras (2 colunas); depois de escolher, vira uma faixa média no topo com o nome | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9e12999/agencia-ml.user.js) |
+| 2.44 | `51fd258` | Tratamento do QR do pacote: `{"id":"48766430168","t":"lm"}` (e QR lido com caracteres a mais) vira só os 11 dígitos antes de enviar. Leitura inválida (dígito trocado por letra, chave de nota fiscal de 44 dígitos, 2 códigos no mesmo texto) não é enviada e dá alarme "Leitura inválida" (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/51fd258/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -111,7 +112,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.38 | `e1b311d` | Igual ao celular 2.40 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e1b311d/agencia-ml-pc.user.js) |
 | 1.39 | `cc34a0e` | Igual ao celular 2.41 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/cc34a0e/agencia-ml-pc.user.js) |
 | 1.40 | `7bdf5e2` | Igual ao celular 2.42 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/7bdf5e2/agencia-ml-pc.user.js) |
-| 1.41 | `9e12999` | Igual ao celular 2.43 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9e12999/agencia-ml-pc.user.js) |
+| 1.41 | `9e12999` | Igual ao celular 2.43 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9e12999/agencia-ml-pc.user.js) |
+| 1.42 | `51fd258` | Igual ao celular 2.44 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/51fd258/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
