@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.43.0
+// @version      2.44.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -262,6 +262,28 @@
   });
   chipL.addEventListener('click', function () { if (lista.style.display === 'block') lista.style.display = 'none'; else { card.style.display = 'none'; desenharLista(); lista.style.display = 'block'; } });
   function setShelf(p) { shelfAtual = p || ''; setV('shelf', p ? { p: p, ts: Date.now() } : null); desenharChip(); }
+  // ---------- TRATAMENTO DO QR DO PACOTE ----------
+  // O QR do pacote vem como {"id":"48828865785","t":"lm"} (ou com caracteres a mais quando o leitor esta em outro layout de teclado).
+  // normPac devolve SO os 11 digitos do pacote (ou '' se a leitura nao traz um codigo de pacote valido). Prateleira nunca vira pacote.
+  function normPac(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (/^\d{11}$/.test(s)) return s;
+    if (!s || canonica(s)) return '';
+    var m = s.match(/"id"\s*:\s*"?(\d{11})(?!\d)/); if (m) return m[1];
+    var re = /(?:^|\D)(\d{11})(?!\d)/g, achados = [], x;
+    while ((x = re.exec(s)) !== null) { if (achados.indexOf(x[1]) < 0) achados.push(x[1]); }
+    return achados.length === 1 ? achados[0] : '';
+  }
+  // leitura que parece tentativa de pacote (tem 8+ digitos ou "id") mas nao rendeu um codigo valido: avisa e NAO envia
+  function leituraRuim(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s || canonica(s) || normPac(s)) return false;
+    return (s.replace(/\D/g, '').length >= 8) || (/\bid\b/i.test(s) && /\d/.test(s));
+  }
+  function leituraInvalida(raw) {
+    var t = String(raw).replace(/[^\x20-\x7e -ɏ]/g, '?').slice(0, 34);
+    beep('err'); toast('⚠ Leitura inválida, NÃO enviei: ' + t + ' · bipe de novo (código de barras)', 'err');
+  }
   function ehManual() { return !drop && funcao === 'armazenagem' && modo === 'alternado'; }   // modo MANUAL: bipa pacote e depois prateleira, sem depender da tela do ML
   function desenharChip() {
     try { atualizarMais(); } catch (e) {}
@@ -482,7 +504,8 @@
     var v = elIn.value.trim();
     if (!v) return;
     // Bipou outro pacote em vez da prateleira: troca o pacote pendente
-    if (!modoEscolha && RE_PACOTE.test(v)) { var novo = v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
+    var vn = normPac(v);
+    if (!modoEscolha && (vn || RE_PACOTE.test(v))) { var novo = vn || v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
     var p = canonica(v);
     if (!p) {
       elErr.textContent = 'Prateleira inválida: ' + v;
@@ -498,12 +521,14 @@
   }
   function tratarManual(cod) {
     cod = String(cod || '').trim(); if (!cod) return;
+    var npM = normPac(cod); if (npM) cod = npM;
     if (RE_PACOTE.test(cod)) {
       var f = _feitos[cod];
       if (f && f.p && Date.now() - f.ts < 20000) { beep('warn'); toast('Pacote ' + cod + ' já foi gravado em ' + f.p + ' agora há pouco', 'mov'); return; }
       beep('ok'); abrirPainel(cod); return;
     }
     if (canonica(cod)) { beep('err'); toast('Bipe o pacote primeiro', 'mov'); return; }
+    if (leituraRuim(cod)) { leituraInvalida(cod); return; }
     beep('err'); toast('Código não reconhecido: ' + cod.slice(0, 30), 'mov');
   }
   function fecharPainelSemFoco() { pendente = null; painel.style.display = 'none'; elIn.value = ''; }
@@ -547,7 +572,9 @@
         return;
       }
       if (funcao === 'retirada' && regCliente(cod, 'leitor')) return;
-      if (RE_PACOTE.test(cod)) setTimeout(function () { onCodigo(cod, 'teclado'); }, ATRASO_PAINEL_MS);
+      var npK = normPac(cod), codK = npK || cod;
+      if (npK || RE_PACOTE.test(cod)) setTimeout(function () { onCodigo(codK, 'teclado'); }, ATRASO_PAINEL_MS);
+      else if (funcao !== 'retirada' && leituraRuim(cod)) leituraInvalida(cod);
       return;
     }
     if (e.key.length !== 1) return;
@@ -563,6 +590,7 @@
   function onCodigo(cod, fonte) {
     cod = String(cod || '').trim();
     if (!ativo || drop || !cod || ehManual()) return;
+    var npC = normPac(cod); if (npC) cod = npC;   // QR do pacote -> so os 11 digitos
     if (funcao === 'retirada') { if (regCliente(cod, fonte)) return; if (fonte === 'camera') rawLog(cod); }
     var agora = Date.now();
     var chave = cod + '|' + shelfAtual;
