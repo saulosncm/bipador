@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.42.0
+// @version      2.43.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -265,13 +265,14 @@
   function ehManual() { return !drop && funcao === 'armazenagem' && modo === 'alternado'; }   // modo MANUAL: bipa pacote e depois prateleira, sem depender da tela do ML
   function desenharChip() {
     try { atualizarMais(); } catch (e) {}
+    try { atualizarGrande(); } catch (e) {}
     var uso = drop ? 'drop' : funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
     Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#2d3277' : '#fff'; chipBtn[k].style.color = on ? '#fff' : '#2d3277'; chipBtn[k].style.borderColor = on ? '#2d3277' : '#aaa'; });
     chipM.style.display = 'none';
     if (drop) { chipTxt.textContent = '📦 DROP OFF / DEVOLUÇÃO / TROCA (sem gravar)'; chipX.style.display = 'none'; chip.style.background = '#e8590c'; }
     else if (funcao === 'retirada') { chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
     else if (modo === 'alternado') { chipTxt.textContent = 'bipe o pacote → bipe a prateleira'; chipX.style.display = 'none'; chip.style.background = '#1864ab'; }
-    else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira';
+    else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira'; chipTxt.style.fontSize = shelfAtual ? '19px' : '';
       chipX.style.display = shelfAtual ? 'inline' : 'none'; chip.style.background = shelfAtual ? '#2b8a3e' : '#2d3277'; }
     var nf = FILA.length, falhou = FILA.some(function (i) { return i.falhou; });
     chipF.style.display = nf ? 'inline' : 'none';
@@ -332,6 +333,32 @@
   });
   PRATELEIRAS.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p; elSel.appendChild(o); });
   painel.querySelector('#bpd-ok').addEventListener('click', function () { confirmarPrateleira(); });
+  // ---------- TELA GRANDE de escolha da prateleira (modo FIXA sem prateleira escolhida): para ninguem esquecer ----------
+  var grande = document.createElement('div');
+  grande.id = 'bpd-grande';
+  grande.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483644;display:none;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:100px 124px 24px 12px;font-family:system-ui,Arial,sans-serif';
+  var gTit = document.createElement('div'); gTit.style.cssText = 'font:800 26px/1.15 system-ui,Arial,sans-serif;color:#2d3277;text-align:center';
+  var gSub = document.createElement('div'); gSub.style.cssText = 'font:600 15px/1.3 system-ui,Arial,sans-serif;color:#555;text-align:center;margin:4px 0 12px';
+  var gGrade = document.createElement('div'); gGrade.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px';
+  grande.appendChild(gTit); grande.appendChild(gSub); grande.appendChild(gGrade);
+  PRATELEIRAS.forEach(function (p) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = p;
+    b.style.cssText = 'min-height:64px;padding:8px;font:800 19px/1.1 system-ui,Arial,sans-serif;border:3px solid #3483fa;border-radius:14px;background:#e7f0ff;color:#1b3a8a;touch-action:manipulation';
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!pendente) modoEscolha = true;
+      elIn.value = p; confirmarPrateleira();
+    });
+    gGrade.appendChild(b);
+  });
+  document.body.appendChild(grande);
+  function atualizarGrande() {
+    var deve = !!ativo && !drop && funcao === 'armazenagem' && modo === 'fixa' && !shelfAtual;
+    grande.style.display = deve ? 'block' : 'none';
+    painel.style.zIndex = deve ? '2147483642' : ''; chipTxt.style.display = deve ? 'none' : '';
+    if (deve) { gTit.textContent = '📍 ESCOLHA A PRATELEIRA'; gSub.textContent = pendente ? 'Pacote ' + pendente + ' aguardando prateleira' : 'Antes de bipar os pacotes'; }
+  }
+  setInterval(function () { try { atualizarGrande(); } catch (e) {} }, 800);
   elIn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); confirmarPrateleira(); } });
   function aoEscolherSelect() { var v = elSel.value; if (v) { elIn.value = v; try { elSel.blur(); } catch (e) {} confirmarPrateleira(); elSel.value = ''; } }
   elSel.addEventListener('change', aoEscolherSelect);
