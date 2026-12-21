@@ -2,6 +2,7 @@
 
 Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exatamente aquela versão, mesmo que o arquivo principal mude depois.
 
+> **Regra:** a cada nova versão salva, enviar os links fixos por e-mail para Mundoeletro.ecommerce@gmail.com (pedido do usuário em 21/12/2026).
 > O app manual (`index.html`, https://saulosncm.github.io/bipador/) **não foi alterado** em nenhuma dessas versões. Último commit dele: `2ba204d`.
 > **VERSÃO ESTÁVEL (definida em 14/12/2026):** celular **2.37** (`f71011f`) e PC **1.35** (`f71011f`), com o script da planilha na **versão 12**. A anterior estável do celular era a 1.8 (`aff4d88`), mantida na tabela caso precise voltar.
 > - Celular estável: https://raw.githubusercontent.com/saulosncm/bipador/f71011f/agencia-ml.user.js
