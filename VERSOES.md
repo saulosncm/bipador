@@ -66,7 +66,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.42 | `7bdf5e2` | A guia extra do "Bipar + 1" fecha 3 s (antes 8 s) depois de gravar a retirada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/7bdf5e2/agencia-ml.user.js) |
 | 2.43 | `9e12999` | Modo Fixa sem prateleira escolhida: tela grande com todas as prateleiras (2 colunas); depois de escolher, vira uma faixa média no topo com o nome | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9e12999/agencia-ml.user.js) |
 | 2.44 | `51fd258` | Tratamento do QR do pacote: `{"id":"48766430168","t":"lm"}` (e QR lido com caracteres a mais) vira só os 11 dígitos antes de enviar. Leitura inválida (dígito trocado por letra, chave de nota fiscal de 44 dígitos, 2 códigos no mesmo texto) não é enviada e dá alarme "Leitura inválida" | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/51fd258/agencia-ml.user.js) |
-| 2.45 | `e5d853a` | A **Verificação de pacote sem prateleira só vale com o filtro "Para compradores"** selecionado. Com "Para coleta" ativo, sem filtro ou se não der para confirmar, não envia nada e avisa "NÃO enviei nada". Menu do Tampermonkey: "Verificação ignorando o filtro" (só se o aviso estiver errado) (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e5d853a/agencia-ml.user.js) |
+| 2.45 | `e5d853a` | A **Verificação de pacote sem prateleira só vale com o filtro "Para compradores"** selecionado. Com "Para coleta" ativo, sem filtro ou se não der para confirmar, não envia nada e avisa "NÃO enviei nada". Menu do Tampermonkey: "Verificação ignorando o filtro" (só se o aviso estiver errado) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e5d853a/agencia-ml.user.js) |
+| 2.46 | `8a15ccb` | (1) Tela **PICK UP**: ao bipar qualquer código com a tela aberta (depois de 0,5 s), o script clica em **Continuar** e a leitura não vira pacote; (2) tela **"já escaneou"**: alarme ALTO e piscando, igual ao PICK UP, e clique em Entendi depois de ~2,5 s; (3) modo **Receber prateleira manual**: o ML recebe o pacote normalmente, abre a tela pedindo a prateleira, bipar outro pacote antes dá erro e continua pedindo a prateleira, e ao bipar a prateleira grava, fecha a tela e libera o scanner sem recarregar (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/8a15ccb/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -115,7 +116,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.40 | `7bdf5e2` | Igual ao celular 2.42 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/7bdf5e2/agencia-ml-pc.user.js) |
 | 1.41 | `9e12999` | Igual ao celular 2.43 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/9e12999/agencia-ml-pc.user.js) |
 | 1.42 | `51fd258` | Igual ao celular 2.44 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/51fd258/agencia-ml-pc.user.js) |
-| 1.43 | `e5d853a` | Igual ao celular 2.45 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e5d853a/agencia-ml-pc.user.js) |
+| 1.43 | `e5d853a` | Igual ao celular 2.45 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e5d853a/agencia-ml-pc.user.js) |
+| 1.44 | `8a15ccb` | Igual ao celular 2.46 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/8a15ccb/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
