@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.43.0
+// @version      1.44.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -505,6 +505,7 @@
     if (!v) return;
     // Bipou outro pacote em vez da prateleira: troca o pacote pendente
     var vn = normPac(v);
+    if (!modoEscolha && modo === 'alternado' && pendente && (vn || RE_PACOTE.test(v)) && (vn || v) !== pendente) { elIn.value = ''; pedirPrateleira(); return; }   // MANUAL: nao troca o pacote
     if (!modoEscolha && (vn || RE_PACOTE.test(v))) { var novo = vn || v; fecharPainelSemFoco(); abrirPainel(novo); beep('warn'); return; }
     var p = canonica(v);
     if (!p) {
@@ -518,6 +519,10 @@
     beep('ok');
     fecharPainel();
     enviar(pac, p, 1);
+  }
+  function pedirPrateleira() {
+    beep('err'); try { elErr.textContent = '⚠ BIPE A PRATELEIRA do pacote ' + pendente; } catch (e) {}
+    toast('⚠ Bipe a PRATELEIRA do pacote ' + pendente + ' antes de bipar outro', 'err');
   }
   function tratarManual(cod) {
     cod = String(cod || '').trim(); if (!cod) return;
@@ -536,6 +541,7 @@
   document.addEventListener('keydown', function (e) {
     if (!ativo || drop) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' && _alertaEstado === 'pick' && continuarPick('teclado') && !pendente && !modoEscolha) { e.preventDefault(); e.stopImmediatePropagation(); buf = ''; return; }   // leitura na tela PICK UP = Continuar (a leitura nao vira pacote)
 
     // Painel aberto: este script assume o teclado (o foco do ML pode "roubar" as teclas)
     if (pendente || modoEscolha) {
@@ -547,14 +553,6 @@
       else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fecharPainel(); }
       else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); elIn.value = elIn.value.slice(0, -1); }
       else if (e.key.length === 1) { e.preventDefault(); e.stopImmediatePropagation(); elIn.value += e.key; elErr.textContent = ''; }
-      return;
-    }
-
-    // MANUAL: o script assume o leitor por completo (o ML nao recebe nenhuma tecla). Pacote -> painel; prateleira -> grava.
-    if (ehManual() && e.target !== elIn && e.target !== elSel) {
-      var ag = Date.now();
-      if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); var cm = buf; buf = ''; tratarManual(cm); return; }
-      if (e.key.length === 1) { e.preventDefault(); e.stopImmediatePropagation(); if (ag - ultimoTs > GAP_MAX_MS) buf = ''; buf += e.key; ultimoTs = ag; }
       return;
     }
 
@@ -589,14 +587,16 @@
   var ultimoCod = '', ultimoCodTs = 0, diag = !!getV('diag2', true);
   function onCodigo(cod, fonte) {
     cod = String(cod || '').trim();
-    if (!ativo || drop || !cod || ehManual()) return;
+    if (!ativo || drop || !cod) return;
     var npC = normPac(cod); if (npC) cod = npC;   // QR do pacote -> so os 11 digitos
+    if (_alertaEstado === 'pick' && !pendente && !modoEscolha && continuarPick('camera')) return;   // tela PICK UP: qualquer leitura aciona Continuar
     if (funcao === 'retirada') { if (regCliente(cod, fonte)) return; if (fonte === 'camera') rawLog(cod); }
     var agora = Date.now();
     var chave = cod + '|' + shelfAtual;
     if (chave === ultimoCod && agora - ultimoCodTs < 5000) return;   // camera repete a mesma leitura
     var ehPac = RE_PACOTE.test(cod), pr = canonica(cod);
     if (!ehPac && !((pendente || modoEscolha) && pr)) return;
+    if (modo === 'alternado' && pendente && ehPac && cod !== pendente) { pedirPrateleira(); return; }   // MANUAL: 2o pacote antes da prateleira = erro, continua pedindo a prateleira
     if (funcao === 'retirada') {   // retirada: so consulta e mostra a prateleira (nao grava nada)
       if (!/^\d{11}$/.test(cod) || (cod === _ultCons && agora - _ultConsTs < 15000)) return;   // so o numero de 11 digitos (ignora o id curto da etiqueta)
       _ultCons = cod; _ultConsTs = agora;
@@ -734,9 +734,15 @@
   setTimeout(function () { if (FILA.length) reenviarFila(false); }, 2500);   // reenvia o que ficou pendente de antes
 
   // TELAS DE ALERTA DO ML.
-  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo ate a tela sair (manualmente). NENHUMA acao automatica: nao clica em Continuar nem em Voltar.
-  //  - "Voce ja escaneou este pacote" (laranja): aviso basico (bip repetido + faixa) e, depois de ~1,5 s, o script clica em Entendi sozinho; o aviso dura ate a tela sair.
-  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false;
+  //  - "Voce esta recebendo pacotes de ... PICK UP": tela piscando em vermelho + som ALTO e fixo ate a tela sair (manualmente). Sem clique automatico: a LEITURA do leitor/camera (qualquer codigo) aciona o Continuar.
+  //  - "Voce ja escaneou este pacote" (laranja): alarme ALTO (igual ao PICK UP) e, depois de ~2,5 s, o script clica em Entendi sozinho; o aviso dura ate a tela sair.
+  var _alertaEstado = '', _alertaTimer = null, _alertaPisca = null, _alertaOv = null, _dupDesde = 0, _dupClicado = false, _pickDesde = 0;
+  function continuarPick(fonte) {   // tela PICK UP: a leitura do leitor (ou da camera) clica em Continuar (so depois de 0,5 s de tela, para nao contar a leitura que abriu a tela)
+    if (_alertaEstado !== 'pick' || Date.now() - _pickDesde < 500) return false;
+    var bts = document.querySelectorAll('button,a,[role=button]');
+    for (var i = 0; i < bts.length; i++) if (/^\s*Continuar\s*$/i.test(bts[i].textContent || '')) { try { bts[i].click(); } catch (e) {} toast('▶ Continuar acionado pelo leitor', 'mov'); return true; }
+    return false;
+  }
   function tomAlarme(forte) {
     try {
       _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -761,9 +767,10 @@
       var on = true; _alertaPisca = setInterval(function () { on = !on; ov.style.opacity = on ? '1' : '0.05'; }, 350);
       tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
     } else {
-      ov.style.cssText = 'position:fixed;left:0;right:0;top:96px;z-index:2147483640;pointer-events:none;background:#e8590c;color:#fff;font:700 15px system-ui,Arial,sans-serif;text-align:center;padding:8px 10px';
-      ov.textContent = '⚠ Pacote já escaneado — confirme no botão';
-      tomAlarme(false); _alertaTimer = setInterval(function () { tomAlarme(false); setTimeout(function () { tomAlarme(false); }, 220); }, 1800);
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483640;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:110px;text-align:center';
+      ov.textContent = '⚠ PACOTE JÁ ESCANEADO';
+      var on2 = true; _alertaPisca = setInterval(function () { on2 = !on2; ov.style.opacity = on2 ? '1' : '0.05'; }, 350);
+      tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
     }
     (document.body || document.documentElement).appendChild(ov);
   }
@@ -781,15 +788,15 @@
     var t = document.body ? (document.body.innerText || '') : '';
     var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
     if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
-      _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false;
+      _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false; if (est === 'pick') _pickDesde = Date.now();
     }
     if (est && !_alertaTimer) iniciarAlarme(est);
-    if (est === 'dup' && !_dupClicado && Date.now() - _dupDesde >= 1500) {   // tela laranja: clica em Entendi sozinho (o aviso ja tocou)
+    if (est === 'dup' && !_dupClicado && Date.now() - _dupDesde >= 2500) {   // tela laranja: o alarme alto toca ~2,5 s e o script clica em Entendi sozinho
       var bts = document.querySelectorAll('button,a,[role=button]'), bt = null;
       for (var i = 0; i < bts.length; i++) if (/^\s*(Entendi|Continuar)\s*$/i.test(bts[i].textContent || '')) { bt = bts[i]; break; }
       if (bt) { _dupClicado = true; try { bt.click(); } catch (e) {} toast('ℹ ML: pacote já escaneado antes', 'mov'); }
     }
-    // tela PICK UP: nenhuma acao automatica (sem Continuar, sem Voltar); o alarme fixo toca ate a tela sair manualmente
+    // tela PICK UP: sem clique automatico; o alarme fixo toca ate a leitura do leitor acionar o Continuar (ou a tela sair)
   }
   setInterval(verTelasAlerta, 300);
 
@@ -987,7 +994,7 @@
     } catch (e) { return false; }
   }
   function ajustarLeitor() {
-    if (!autoLeitor || !ativo || ehManual()) return;
+    if (!autoLeitor || !ativo) return;
     var sw = achaInterruptorLeitor();
     var quer = funcao === 'armazenagem' && !drop;   // true = leitor externo ligado
     if (!sw) {   // sem o interruptor na tela: tenta pelo endereco (external_device=true|false), no maximo 1 vez a cada 20s
