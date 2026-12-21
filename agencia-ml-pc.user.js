@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.45.0
+// @version      1.46.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -378,10 +378,10 @@
     var okBase = !!ativo && !drop && funcao === 'armazenagem';
     var deveFixa = okBase && modo === 'fixa' && !shelfAtual;
     var deveManual = okBase && modo === 'alternado' && !!pendente && !modoEscolha;   // MANUAL: depois de cada pacote, tela grande pedindo a prateleira
-    var semAlerta = _alertaEstado !== 'pick' && _alertaEstado !== 'dup';   // nas telas de alerta do ML (PICK UP / ja escaneou) a tela grande sai da frente
-    var deve = (deveFixa || deveManual) && semAlerta;
+    var deve = deveFixa || deveManual;   // fica na frente MESMO nas telas PICK UP / ja escaneou do ML (o alerta aparece por cima, mais fraco)
+    try { if (_alertaOv) _alertaOv.style.background = deve ? 'rgba(220,0,0,.22)' : 'rgba(220,0,0,.55)'; } catch (e) {}
     grande.style.display = deve ? 'block' : 'none';
-    painel.style.zIndex = deve ? '2147483642' : ''; chipTxt.style.display = (deveFixa || deveManual) && semAlerta ? 'none' : '';
+    painel.style.zIndex = deve ? '2147483642' : ''; chipTxt.style.display = deve ? 'none' : '';
     if (deve) {
       if (deveManual) { gTit.textContent = '📍 BIPE A PRATELEIRA'; gSub.textContent = 'Pacote ' + pendente + ' · bipe a prateleira ou toque numa abaixo'; }
       else { gTit.textContent = '📍 ESCOLHA A PRATELEIRA'; gSub.textContent = pendente ? 'Pacote ' + pendente + ' aguardando prateleira' : 'Antes de bipar os pacotes'; }
@@ -771,12 +771,12 @@
     try { document.documentElement.setAttribute('data-bpd-alarme', estado); } catch (e) {}
     var ov = document.createElement('div'); _alertaOv = ov;
     if (estado === 'pick') {
-      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483640;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:96px;text-align:center';
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:96px;text-align:center';
       ov.textContent = '⚠ PICK UP — confirme no botão';
       var on = true; _alertaPisca = setInterval(function () { on = !on; ov.style.opacity = on ? '1' : '0.05'; }, 350);
       tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
     } else {
-      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483640;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:110px;text-align:center';
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:110px;text-align:center';
       ov.textContent = '⚠ PACOTE JÁ ESCANEADO';
       var on2 = true; _alertaPisca = setInterval(function () { on2 = !on2; ov.style.opacity = on2 ? '1' : '0.05'; }, 350);
       tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
