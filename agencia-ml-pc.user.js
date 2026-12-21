@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.46.0
+// @version      1.47.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -409,6 +409,7 @@
     if (pendente && pendente !== pacote) toast('Pacote ' + pendente + ' ficou SEM prateleira', 'mov');
     modoEscolha = false; elT.textContent = 'Pacote bipado';
     pendente = pacote; _feitos[pacote] = { ts: Date.now(), p: '' };
+    try { if (modo === 'alternado') sessionStorage.setItem('bpd_pend', JSON.stringify({ p: pacote, ts: Date.now() })); } catch (e) {}   // o ML troca de pagina (PICK UP): lembra o pacote ate a prateleira ser gravada
     focoAnterior = painel.contains(document.activeElement) ? focoAnterior : document.activeElement;
     elPac.textContent = pacote;
     elIn.value = ''; elErr.textContent = '';
@@ -424,6 +425,7 @@
     try { elIn.focus(); } catch (e) {}
   }
   function fecharPainel() {
+    try { sessionStorage.removeItem('bpd_pend'); } catch (e) {}
     modoEscolha = false; pendente = null; painel.style.display = 'none';
     elIn.value = ''; elErr.textContent = '';
     try { elIn.blur(); elSel.blur(); } catch (e) {}
@@ -808,6 +810,12 @@
     // tela PICK UP: sem clique automatico; o alarme fixo toca ate a leitura do leitor acionar o Continuar (ou a tela sair)
   }
   setInterval(verTelasAlerta, 300);
+  // MANUAL: o ML abriu outra pagina (ex.: PICK UP) com o pacote esperando prateleira -> volta a pedir a prateleira
+  try {
+    var _sp = JSON.parse(sessionStorage.getItem('bpd_pend') || 'null');
+    if (_sp && _sp.p && Date.now() - _sp.ts < 15 * 60 * 1000 && ativo && !drop && funcao === 'armazenagem' && modo === 'alternado') abrirPainel(_sp.p);
+    else if (_sp) sessionStorage.removeItem('bpd_pend');
+  } catch (e) {}
 
   // RETIRADA: depois de ler o QR do cliente, o ML mostra "Identifique o pacote" com o codigo do pacote na tela.
   // Le esse numero (11 digitos) e mostra a prateleira sozinho. So na funcao Retirada; nao grava nada.
