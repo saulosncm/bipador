@@ -69,7 +69,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.45 | `e5d853a` | A **Verificação de pacote sem prateleira só vale com o filtro "Para compradores"** selecionado. Com "Para coleta" ativo, sem filtro ou se não der para confirmar, não envia nada e avisa "NÃO enviei nada". Menu do Tampermonkey: "Verificação ignorando o filtro" (só se o aviso estiver errado) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e5d853a/agencia-ml.user.js) |
 | 2.46 | `8a15ccb` | (1) Tela **PICK UP**: ao bipar qualquer código com a tela aberta (depois de 0,5 s), o script clica em **Continuar** e a leitura não vira pacote; (2) tela **"já escaneou"**: alarme ALTO e piscando, igual ao PICK UP, e clique em Entendi depois de ~2,5 s; (3) modo **Receber prateleira manual**: o ML recebe o pacote normalmente, abre a tela pedindo a prateleira, bipar outro pacote antes dá erro e continua pedindo a prateleira, e ao bipar a prateleira grava, fecha a tela e libera o scanner sem recarregar | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/8a15ccb/agencia-ml.user.js) |
 | 2.47 | `e7d0f4c` | Modo **Receber prateleira manual**: depois de cada pacote aparece a **tela grande "BIPE A PRATELEIRA"** (com o número do pacote e todas as prateleiras para tocar), no lugar do quadradinho do canto. Nas telas PICK UP e "já escaneou" do ML a tela grande sai da frente e volta depois do Continuar/Entendi | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e7d0f4c/agencia-ml.user.js) |
-| 2.48 | `a8d3897` | A tela de prateleira (manual e Fixa sem prateleira) **continua na frente nas telas PICK UP e "já escaneou"** do ML; o alerta (vermelho piscando + texto + som alto) aparece por cima, mais fraco. Prateleira lida com o PICK UP aberto grava e já clica em Continuar (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a8d3897/agencia-ml.user.js) |
+| 2.48 | `a8d3897` | A tela de prateleira (manual e Fixa sem prateleira) **continua na frente nas telas PICK UP e "já escaneou"** do ML; o alerta (vermelho piscando + texto + som alto) aparece por cima, mais fraco. Prateleira lida com o PICK UP aberto grava e já clica em Continuar | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a8d3897/agencia-ml.user.js) |
+| 2.49 | `c2d0cd8` | **Correção do PICK UP no modo manual:** o PICK UP é uma página nova do ML (`processes/places-inbound-services?input=…`) e o script esquecia o pacote que esperava a prateleira. Agora ele lembra o pacote (por até 15 min, na mesma guia) e a tela de prateleira continua na frente do PICK UP até a prateleira ser gravada (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c2d0cd8/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -121,7 +122,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.43 | `e5d853a` | Igual ao celular 2.45 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e5d853a/agencia-ml-pc.user.js) |
 | 1.44 | `8a15ccb` | Igual ao celular 2.46 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/8a15ccb/agencia-ml-pc.user.js) |
 | 1.45 | `e7d0f4c` | Igual ao celular 2.47 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e7d0f4c/agencia-ml-pc.user.js) |
-| 1.46 | `a8d3897` | Igual ao celular 2.48 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a8d3897/agencia-ml-pc.user.js) |
+| 1.46 | `a8d3897` | Igual ao celular 2.48 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a8d3897/agencia-ml-pc.user.js) |
+| 1.47 | `c2d0cd8` | Igual ao celular 2.49 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c2d0cd8/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
