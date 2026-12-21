@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.44.0
+// @version      1.45.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -375,12 +375,19 @@
   });
   document.body.appendChild(grande);
   function atualizarGrande() {
-    var deve = !!ativo && !drop && funcao === 'armazenagem' && modo === 'fixa' && !shelfAtual;
+    var okBase = !!ativo && !drop && funcao === 'armazenagem';
+    var deveFixa = okBase && modo === 'fixa' && !shelfAtual;
+    var deveManual = okBase && modo === 'alternado' && !!pendente && !modoEscolha;   // MANUAL: depois de cada pacote, tela grande pedindo a prateleira
+    var semAlerta = _alertaEstado !== 'pick' && _alertaEstado !== 'dup';   // nas telas de alerta do ML (PICK UP / ja escaneou) a tela grande sai da frente
+    var deve = (deveFixa || deveManual) && semAlerta;
     grande.style.display = deve ? 'block' : 'none';
-    painel.style.zIndex = deve ? '2147483642' : ''; chipTxt.style.display = deve ? 'none' : '';
-    if (deve) { gTit.textContent = '📍 ESCOLHA A PRATELEIRA'; gSub.textContent = pendente ? 'Pacote ' + pendente + ' aguardando prateleira' : 'Antes de bipar os pacotes'; }
+    painel.style.zIndex = deve ? '2147483642' : ''; chipTxt.style.display = (deveFixa || deveManual) && semAlerta ? 'none' : '';
+    if (deve) {
+      if (deveManual) { gTit.textContent = '📍 BIPE A PRATELEIRA'; gSub.textContent = 'Pacote ' + pendente + ' · bipe a prateleira ou toque numa abaixo'; }
+      else { gTit.textContent = '📍 ESCOLHA A PRATELEIRA'; gSub.textContent = pendente ? 'Pacote ' + pendente + ' aguardando prateleira' : 'Antes de bipar os pacotes'; }
+    }
   }
-  setInterval(function () { try { atualizarGrande(); } catch (e) {} }, 800);
+  setInterval(function () { try { atualizarGrande(); } catch (e) {} }, 300);
   elIn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); confirmarPrateleira(); } });
   function aoEscolherSelect() { var v = elSel.value; if (v) { elIn.value = v; try { elSel.blur(); } catch (e) {} confirmarPrateleira(); elSel.value = ''; } }
   elSel.addEventListener('change', aoEscolherSelect);
@@ -407,6 +414,7 @@
     elIn.value = ''; elErr.textContent = '';
     painel.style.display = 'block';
     try { elIn.focus(); } catch (e) {}
+    try { atualizarGrande(); } catch (e) {}
   }
 
   function abrirEscolha() {
@@ -421,6 +429,7 @@
     try { elIn.blur(); elSel.blur(); } catch (e) {}
     try { if (focoAnterior && focoAnterior.focus) focoAnterior.focus(); } catch (e) {}
     focoAnterior = null;
+    try { atualizarGrande(); } catch (e) {}
   }
 
   function toast(txt, cls, onclick) {
