@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.47.0
+// @version      1.48.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -779,7 +779,7 @@
       tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
     } else {
       ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483646;pointer-events:none;background:rgba(220,0,0,.55);font:800 22px system-ui,Arial,sans-serif;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:110px;text-align:center';
-      ov.textContent = '⚠ PACOTE JÁ ESCANEADO';
+      ov.textContent = estado === 'termine' ? '⚠ TERMINE DE RECEBER OS PACOTES DE PICK UP' : '⚠ PACOTE JÁ ESCANEADO';
       var on2 = true; _alertaPisca = setInterval(function () { on2 = !on2; ov.style.opacity = on2 ? '1' : '0.05'; }, 350);
       tomAlarme(true); _alertaTimer = setInterval(function () { tomAlarme(true); }, 600);
     }
@@ -797,7 +797,7 @@
   }
   function verTelasAlerta() {
     var t = document.body ? (document.body.innerText || '') : '';
-    var est = /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';
+    var est = /Termine de receber pacotes de Pick ?Up/i.test(t) ? 'termine' : /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';   // 'termine' = tela laranja "Termine de receber pacotes de Pick Up": so alarme (igual ao ja escaneou), sem clique
     if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
       _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false; if (est === 'pick') _pickDesde = Date.now();
     }
