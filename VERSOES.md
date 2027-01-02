@@ -131,7 +131,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
 - **Pendentes ("Sem prateleira" do app):** só leitura; não alterado.
-- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **versão 12** (13/12/2026); a v13 está no repositório aguardando você implantar. Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
+- **Consulta e retirada (novo, independente):** cópia exata em `apps-script/consulta-pacotes.gs`. Implantação atual: **v14 do código = versão 13 do Apps Script** (implantada em 01/01/2027 às 22:17, mesmo link `/exec`; inclui a correção v13 das duplicatas e o QR na coluna J). A anterior era a versão 12 do Apps Script (13/12/2026). Link `/exec`: `https://script.google.com/macros/s/AKfycby4eSXUHzaQYzqqzMQEsntzgyBujUF6o2ZGd_6-3pgiN2gCaO0ycC4-zvZ4ODr5UWZxsw/exec`
   - v1: consulta por pacote (somente leitura)
   - v2: `?retirar` (colunas A e E) e `?desfazer`
   - v4/v5: grava também a coluna H (Movimentações) e o operador
@@ -141,7 +141,13 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
   - v11: (substituída pela v12) `?retirar=...&marcar=1` do modo Entregar por separação
   - v12: `?qr=PACOTE&cliente=...&op=...&marcar=1` grava também A = "A Marcado" e a linha "A Marcado — data (op)" em H (só se A estiver vazia); `?retirar` aceita A vazia ou "A Marcado" e vira *Retirado; `?desfazer` volta para "A Marcado" se o pacote já tinha sido marcado
   - v13 (PENDENTE de implantar por você; a implantada continua a v12): na verificação, a linha duplicada SEM prateleira de um pacote que já tem prateleira ou status em outra linha deixa de receber "Registrado sem prateleira" (evita falso pendente). Nunca apaga prateleira; remoção de linha sem prateleira fora da lista continua igual
+  - v14 (implantada 01/01/2027): `?qr` e `?retirar&cliente` gravam o QR do cliente também na coluna J (além da observação em H)
   - v6/v7: `doPost` → verificação de pacote sem prateleira (simulação; trava de lista incompleta)
+- **Planilha - abas mensais e coluna J (aplicado em 01/01/2027; backup no Drive: "BACKUP antes das abas mensais e coluna J (01-01-2027) - não usar"):**
+  - Coluna J "QR cliente" na aba Histórico, preenchida pelo último QR da observação (1.554 linhas).
+  - Novo arquivo `arquivo mensal e coluna J` no projeto "* Pacotes Mercado livre" (cópia em `apps-script/arquivo-mensal.gs`). O gatilho diário das 21h-22h passou de `moverHistoricoParaLog` para `arquivarDiario`: completa a J e move as linhas com mais de 12 dias (coluna D) INTEIRAS (A a J) para a aba do mês ("Jan 2027", criada sozinha). Linhas "A Marcado" nunca saem da Histórico.
+  - Para voltar: editar o acionador e escolher `moverHistoricoParaLog` de novo (função antiga intacta); para desfazer a J, limpar a coluna J.
+  - Pendente do usuário: AppSheet "Regenerar estrutura" (aparece a J) e adicionar as abas mensais como tabelas.
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
 
