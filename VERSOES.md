@@ -72,7 +72,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 2.47 | `e7d0f4c` | Modo **Receber prateleira manual**: depois de cada pacote aparece a **tela grande "BIPE A PRATELEIRA"** (com o número do pacote e todas as prateleiras para tocar), no lugar do quadradinho do canto. Nas telas PICK UP e "já escaneou" do ML a tela grande sai da frente e volta depois do Continuar/Entendi | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e7d0f4c/agencia-ml.user.js) |
 | 2.48 | `a8d3897` | A tela de prateleira (manual e Fixa sem prateleira) **continua na frente nas telas PICK UP e "já escaneou"** do ML; o alerta (vermelho piscando + texto + som alto) aparece por cima, mais fraco. Prateleira lida com o PICK UP aberto grava e já clica em Continuar | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a8d3897/agencia-ml.user.js) |
 | 2.49 | `c2d0cd8` | **Correção do PICK UP no modo manual:** o PICK UP é uma página nova do ML (`processes/places-inbound-services?input=…`) e o script esquecia o pacote que esperava a prateleira. Agora ele lembra o pacote (por até 15 min, na mesma guia) e a tela de prateleira continua na frente do PICK UP até a prateleira ser gravada | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c2d0cd8/agencia-ml.user.js) |
-| 2.50 | `50759bb` | Nova tela de alerta: **"Termine de receber pacotes de Pick Up"** (tela laranja do ML) toca o mesmo alarme alto da tela "já escaneou", com faixa vermelha piscando, até a tela sair. Sem clique automático (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/50759bb/agencia-ml.user.js) |
+| 2.51 | `26c3763` | **Corrige QR repetido:** o QR do cliente é único por pacote. Antes, se o QR do pacote seguinte (guia "Bipar +1") não era capturado, o script gravava o QR do pacote anterior. Agora nunca reaproveita um QR já ligado a outro pacote: grava sem QR e avisa. (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/26c3763/agencia-ml.user.js) |
+| 2.50 | `50759bb` | Nova tela de alerta: **"Termine de receber pacotes de Pick Up"** (tela laranja do ML) toca o mesmo alarme alto da tela "já escaneou", com faixa vermelha piscando, até a tela sair. Sem clique automático | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/50759bb/agencia-ml.user.js) |
 
 ## PC (`agencia-ml-pc.user.js`, Chrome + Tampermonkey)
 | Versão | Commit | O que mudou | Link fixo |
@@ -126,7 +127,8 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
 | 1.45 | `e7d0f4c` | Igual ao celular 2.47 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/e7d0f4c/agencia-ml-pc.user.js) |
 | 1.46 | `a8d3897` | Igual ao celular 2.48 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/a8d3897/agencia-ml-pc.user.js) |
 | 1.47 | `c2d0cd8` | Igual ao celular 2.49 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/c2d0cd8/agencia-ml-pc.user.js) |
-| 1.48 | `50759bb` | Igual ao celular 2.50 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/50759bb/agencia-ml-pc.user.js) |
+| 1.49 | `26c3763` | Igual ao celular 2.51 (ATUAL) | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/26c3763/agencia-ml-pc.user.js) |
+| 1.48 | `50759bb` | Igual ao celular 2.50 | [instalar](https://raw.githubusercontent.com/saulosncm/bipador/50759bb/agencia-ml-pc.user.js) |
 
 ## Scripts do Google (Apps Script)
 - **Bipagem (produção, NÃO mexer):** backup em `apps-script-backups/Bipador-Pacotes_2026-10-02.gs`.
