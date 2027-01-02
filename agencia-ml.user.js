@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.50.0
+// @version      2.51.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -103,8 +103,10 @@
   function regCliente(txt, fonte) {
     if (funcao !== 'retirada' || !ativo) return false;
     var m = String(txt || '').match(RE_CLIENTE); if (!m) return false;
-    var q = m[1], agora = Date.now();
-    _qAtual = q; _qAtualTs = agora; syncRets();
+    var q = m[1], agora = Date.now(); syncRets();
+    // o QR de cada pacote e unico: se este QR ja esta ligado a um pacote (nesta ou em outra guia), NAO abre entrada nova nem vira "QR atual" (evitava gravar o mesmo QR no pacote seguinte)
+    for (var j = RETS.length - 1; j >= 0; j--) if (RETS[j].q === q && RETS[j].pk && (RETS[j].st === 'aberta' || RETS[j].st === 'ok') && agora - RETS[j].t < 6 * 3600 * 1000) return true;
+    _qAtual = q; _qAtualTs = agora;
     // mesma leitura repetida (camera + chamada de rede da mesma leitura, ou ainda sem pacote ligado). Mesmo QR lido de novo lido de novo pela camera/leitor depois de ligado a um pacote = outro pacote do mesmo cliente: nova entrada (a chamada de rede da mesma leitura, em ate 25 s, nao conta)
     for (var i = RETS.length - 1; i >= 0; i--) if (RETS[i].q === q && RETS[i].st === 'aberta' && ((!RETS[i].pk && agora - RETS[i].t < 30 * 60 * 1000) || (fonte === 'rede' && agora - RETS[i].t < 25 * 1000))) return true;
     RETS.push({ q: q, t: agora, st: 'aberta', f: fonte }); salvarRets();
@@ -917,9 +919,9 @@
     // ultimo recurso: o QR lido mais recente (ate 30 min), se ainda nao foi ligado a OUTRO pacote
     var u = RETS[RETS.length - 1];
     if (u && u.st !== 'recusada' && (!u.pk || u.pk === cod) && agora - u.t < 30 * 60 * 1000) return u.q;
-    if (_qAtual && agora - _qAtualTs < 15 * 60 * 1000) return _qAtual;   // o QR que ESTA aba leu por ultimo
-    // varios pacotes do mesmo cliente (uma aba por pacote): o QR mais recente, mesmo ligado a outro pacote, ate 10 min
-    return (u && u.st !== 'recusada' && u.st !== 'dispensada' && agora - u.t < 10 * 60 * 1000) ? u.q : '';
+    // o QR que ESTA aba leu por ultimo, so se nao estiver ligado a OUTRO pacote (o QR e unico por pacote: nunca reaproveitar o do pacote anterior)
+    if (_qAtual && agora - _qAtualTs < 15 * 60 * 1000 && !RETS.some(function (x) { return x.q === _qAtual && x.pk && x.pk !== cod; })) return _qAtual;
+    return '';
   }
   function retirar(cod, prat, bt) {
     bt.__busy = true; bt.textContent = 'Gravando…'; bt.style.opacity = '.7';
