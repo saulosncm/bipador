@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador PC - Prateleira na bipagem do ML Places (computador)
 // @namespace    https://saulosncm.github.io/bipador/pc
-// @version      1.51.0
+// @version      1.52.0
 // @description  Versao para COMPUTADOR (Chrome + leitor Bluetooth/USB): bipe a prateleira para fixa-la e depois os pacotes no ML Places; salva na planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -294,7 +294,7 @@
     var uso = drop ? 'drop' : funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
     Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#2d3277' : '#fff'; chipBtn[k].style.color = on ? '#fff' : '#2d3277'; chipBtn[k].style.borderColor = on ? '#2d3277' : '#aaa'; });
     chipM.style.display = 'none';
-    if (drop) { chipTxt.textContent = '📦 ' + ({ dropoff: 'DROP OFF', devolucao: 'DEVOLUÇÃO', troca: 'TROCA' }[dropTipo] || 'DROP OFF / DEVOLUÇÃO / TROCA') + ' (sem gravar)'; chipX.style.display = 'none'; chip.style.background = '#e8590c'; }
+    if (drop) { chipTxt.textContent = dropTipo === 'devolucao' ? '📦 DEVOLUÇÃO → grava a etiqueta na Drop / Vencidos' : dropTipo === 'dropoff' ? '📦 DROP OFF → grava os pacotes na Drop / Vencidos' : '📦 ' + ({ troca: 'TROCA' }[dropTipo] || 'DROP OFF / DEVOLUÇÃO / TROCA') + ' (sem gravar)'; chipX.style.display = 'none'; chip.style.background = '#e8590c'; }
     else if (funcao === 'retirada') { chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
     else if (modo === 'alternado') { chipTxt.textContent = 'bipe o pacote → bipe a prateleira'; chipX.style.display = 'none'; chip.style.background = '#1864ab'; }
     else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira'; chipTxt.style.fontSize = shelfAtual ? '19px' : '';
@@ -553,8 +553,13 @@
   function fecharPainelSemFoco() { pendente = null; painel.style.display = 'none'; elIn.value = ''; }
 
   document.addEventListener('keydown', function (e) {
-    if (!ativo || drop) return;
+    if (!ativo || (drop && dropTipo !== 'dropoff')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (drop) {   // DROP OFF: so observa a rajada do leitor (o ML recebe as teclas normalmente)
+      if (e.key === 'Enter') { var cd = buf, pd = normPac(cd); buf = ''; if (pd) onCodigo(pd, 'teclado'); else if (leituraRuim(cd)) leituraInvalida(cd); return; }
+      if (e.key.length !== 1) return;
+      var ad = Date.now(); if (ad - ultimoTs > GAP_MAX_MS) buf = ''; buf += e.key; ultimoTs = ad; return;
+    }
     if (e.key === 'Enter' && _alertaEstado === 'pick' && continuarPick('teclado') && !pendente && !modoEscolha) { e.preventDefault(); e.stopImmediatePropagation(); buf = ''; return; }   // leitura na tela PICK UP = Continuar (a leitura nao vira pacote)
 
     // Painel aberto: este script assume o teclado (o foco do ML pode "roubar" as teclas)
@@ -601,8 +606,10 @@
   var ultimoCod = '', ultimoCodTs = 0, diag = !!getV('diag2', true);
   function onCodigo(cod, fonte) {
     cod = String(cod || '').trim();
-    if (!ativo || drop || !cod) return;
+    if (!ativo || !cod) return;
+    if (drop && dropTipo !== 'dropoff') return;   // Troca/Devolucao/modo antigo: o script nao le pacotes
     var npC = normPac(cod); if (npC) cod = npC;   // QR do pacote -> so os 11 digitos
+    if (drop) { dropOffCodigo(cod); return; }   // DROP OFF: cada pacote lido vai direto para a prateleira Drop / Vencidos
     if (_alertaEstado === 'pick' && !pendente && !modoEscolha && continuarPick('camera')) return;   // tela PICK UP: qualquer leitura aciona Continuar
     if (funcao === 'retirada') { if (regCliente(cod, fonte)) return; if (fonte === 'camera') rawLog(cod); }
     var agora = Date.now();
@@ -798,9 +805,11 @@
     }
     return melhor;
   }
+  var RE_TELA_DROP = /Voc[eê] est[aá] recebendo pacotes de\s+Drop\s*Off/i;
   function verTelasAlerta() {
     var t = document.body ? (document.body.innerText || '') : '';
     var est = /Termine de receber pacotes de Pick ?Up/i.test(t) ? 'termine' : /Voc[eê] est[aá] recebendo pacotes de/i.test(t) ? 'pick' : /Voc[eê] j[aá] escaneou este pacote/i.test(t) ? 'dup' : '';   // 'termine' = tela laranja "Termine de receber pacotes de Pick Up": so alarme (igual ao ja escaneou), sem clique
+    if (est === 'pick' && drop && dropTipo === 'dropoff' && RE_TELA_DROP.test(t)) est = '';   // modo Drop off: a tela DROP OFF e a esperada, sem alarme
     if (est !== _alertaEstado) {   // a tela mudou (apareceu, trocou ou sumiu)
       _alertaEstado = est; pararAlarme(); _dupDesde = Date.now(); _dupClicado = false; if (est === 'pick') _pickDesde = Date.now();
     }
@@ -813,6 +822,63 @@
     // tela PICK UP: sem clique automatico; o alarme fixo toca ate a leitura do leitor acionar o Continuar (ou a tela sair)
   }
   setInterval(verTelasAlerta, 300);
+  // ---------- MODO DEVOLUCAO ----------
+  // Fluxo do ML: le o QR do cliente -> "Voce esta recebendo um pacote de DEVOLUCAO COM ETIQUETA" -> cola a etiqueta -> le o QR da etiqueta ->
+  // tela final "Pronto! Voce recebeu 1 pacote de Devolucao. Confira se o codigo da etiqueta e M0075619352MLB". Nessa tela o script grava o codigo da
+  // etiqueta (o QR colado no pacote) na prateleira Drop / Vencidos. So age no modo Devolucao; os outros modos nao sao tocados.
+  var PRAT_DROP = '(L2) Drop / Vencidos', _devUlt = '', _devUltTs = 0, _devAviso = 0;
+  try { var _dv = JSON.parse(sessionStorage.getItem('bpd_dev') || 'null'); if (_dv) { _devUlt = _dv.c; _devUltTs = _dv.t; } } catch (e) {}
+  function verDevolucao() {
+    if (!ativo || !drop || dropTipo !== 'devolucao') return;
+    var t = document.body ? (document.body.innerText || '') : '';
+    if (!/Voc[eê] recebeu\s+\d+\s+pacotes?\s+de\s+Devolu[cç][aã]o/i.test(t)) return;
+    var m = /c[oó]digo da etiqueta [eé]\s*([A-Za-z0-9]+)/i.exec(t), cod = m ? m[1].toUpperCase() : '';
+    if (!/^M\d{6,14}MLB$/.test(cod)) { if (Date.now() - _devAviso > 8000) { _devAviso = Date.now(); beep('err'); toast('⚠ Devolução: não achei o código da etiqueta na tela — NÃO gravei', 'mov'); } return; }
+    if (cod === _devUlt && Date.now() - _devUltTs < 10 * 60 * 1000) return;   // a mesma tela continua aberta: ja gravou
+    _devUlt = cod; _devUltTs = Date.now(); try { sessionStorage.setItem('bpd_dev', JSON.stringify({ c: cod, t: _devUltTs })); } catch (e) {}
+    enviar(cod, PRAT_DROP); beep('ok');
+    mostrarCard('#e8590c', 'DEVOLUÇÃO', 'Drop / Vencidos', 'etiqueta ' + cod + ' enviada para a prateleira');
+  }
+  setInterval(verDevolucao, 400);
+  // ---------- MODO DROP OFF ----------
+  // ML: le o 1o pacote -> "Voce esta recebendo pacotes de DROP OFF" (Continuar) -> le os outros ("N pacotes recebidos") -> "Ja escaneei todos" -> "Voce recebeu N pacotes de Drop Off".
+  // O 1o pacote so e gravado depois que o ML confirma que e DROP OFF; os seguintes sao gravados na leitura. No fim confere o total do ML com o que foi gravado.
+  // O lote fica na guia (sessionStorage) porque o ML troca de pagina no meio do processo.
+  var _dropIntro = false, _dropFim = false;
+  function loteDrop() { try { var l = JSON.parse(sessionStorage.getItem('bpd_dropoff') || 'null'); if (l && Date.now() - l.t < 60 * 60 * 1000) return l; } catch (e) {} return { ok: false, cods: [], pend: [], t: Date.now() }; }
+  function salvarLoteDrop(l) { l.t = Date.now(); try { sessionStorage.setItem('bpd_dropoff', JSON.stringify(l)); } catch (e) {} }
+  function gravarDrop(l, cod) {
+    if (l.cods.indexOf(cod) >= 0) return;
+    l.cods.push(cod); salvarLoteDrop(l);
+    enviar(cod, PRAT_DROP); beep('ok');
+    toast('📦 DROP OFF ' + l.cods.length + ': ' + cod + ' → Drop / Vencidos', 'mov');
+  }
+  function dropOffCodigo(cod) {
+    if (!/^\d{11}$/.test(cod)) return;   // so o numero de 11 digitos do pacote (QR ou codigo de barras)
+    var l = loteDrop(); if (l.cods.indexOf(cod) >= 0) return;   // a camera repete a mesma leitura
+    if (l.ok) { gravarDrop(l, cod); return; }
+    l.pend = l.pend.filter(function (c) { return c !== cod; }); l.pend.push(cod); salvarLoteDrop(l);   // espera o ML confirmar que e DROP OFF
+  }
+  function verDropOff() {
+    if (!ativo || !drop || dropTipo !== 'dropoff') return;
+    var t = document.body ? (document.body.innerText || '') : '', l;
+    var intro = RE_TELA_DROP.test(t), m = /Voc[eê] recebeu\s+(\d+)\s+pacotes?\s+de\s+Drop\s*Off/i.exec(t);
+    if (intro && !_dropIntro) {   // comeca um lote novo: vale o ultimo pacote lido (o que abriu esta tela)
+      l = loteDrop(); var p = l.pend[l.pend.length - 1]; l = { ok: true, cods: [], pend: [], t: Date.now() }; salvarLoteDrop(l); if (p) gravarDrop(l, p);
+    }
+    _dropIntro = intro;
+    if (m && !_dropFim) {
+      l = loteDrop(); var n = parseInt(m[1], 10);
+      if (!l.ok && !l.cods.length && !l.pend.length && l.fim) { _dropFim = true; return; }   // pagina recarregada na tela final: ja conferido
+      l.pend.slice().forEach(function (c) { gravarDrop(l, c); });
+      var g = l.cods.length;
+      if (g === n) mostrarCard('#2b8a3e', 'DROP OFF', n + (n === 1 ? ' pacote' : ' pacotes'), (n === 1 ? 'enviado' : 'enviados') + ' para a Drop / Vencidos');
+      else { beep('err'); mostrarCard('#c92a2a', 'DROP OFF · CONFIRA', 'ML: ' + n + ' · script: ' + g, 'a contagem não bate. Lidos pelo script: ' + (l.cods.join(', ') || 'nenhum')); }
+      salvarLoteDrop({ ok: false, cods: [], pend: [], fim: true });
+    }
+    _dropFim = !!m;
+  }
+  setInterval(verDropOff, 300);
   // MANUAL: o ML abriu outra pagina (ex.: PICK UP) com o pacote esperando prateleira -> volta a pedir a prateleira
   try {
     var _sp = JSON.parse(sessionStorage.getItem('bpd_pend') || 'null');
