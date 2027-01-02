@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.52.0
+// @version      2.53.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -36,7 +36,7 @@
   for (i = 1; i <= 42; i++) PRATELEIRAS.push('(L2) Prat ' + i);
   for (i = 60; i <= 64; i++) PRATELEIRAS.push('(L1) Prat ' + i);
   PRATELEIRAS.push('(L2) Gond 1', '(L2) Gond 3', '(L2) Gond 2', '(L2) Gond 4', '(L2) Gond 5',
-    '(L2) Gond 6', '(L2) Gond 7', '(L2) Chao', '(L1) Chao', '(L2) Parede', '(L2) Pre Triagem');
+    '(L2) Gond 6', '(L2) Gond 7', '(L2) Chao', '(L1) Chao', '(L2) Parede', '(L2) Pre Triagem', '(L2) Drop / Vencidos');
 
   var RE_PACOTE = /^\d{8,15}$/;   // codigo de pacote bipado (so digitos)
   var GAP_MAX_MS = 60;            // leitor digita muito mais rapido que uma pessoa
