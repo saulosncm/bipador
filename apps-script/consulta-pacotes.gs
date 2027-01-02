@@ -6,6 +6,7 @@
  *  ?qr=COD&cliente=ABCD.123456&op=NOME[&marcar=1] -> registra na coluna H "QR cliente ABCD.123456 — data (op)" assim que o QR do cliente e ligado ao pacote. Com marcar=1 tambem grava A = "A Marcado" e a linha "A Marcado — data (op)" em H (so se A estiver vazia; ignora se ja retirado/marcado ou se a mesma linha ja existe)
  *  ?desfazer=COD -> desfaz a retirada feita por engano (limpa E, tira a ultima linha "Retirado" de H; A volta a "A Marcado" se ja tinha sido marcado, senao fica vazia; so se A for "*Retirado")
  *  (sem parametros) -> {ok, pendentes:[...], total}   (lista "Sem prateleira")
+ * v14: grava o QR do cliente tambem na coluna J (alem da observacao em H), na identificacao (?qr) e na retirada (?retirar&cliente).
  * v13: na verificacao, a linha duplicada SEM prateleira de um pacote que ja tem prateleira (ou status) em outra linha deixa de receber "Registrado sem prateleira".
  * Unica exclusao: na verificacao (POST verificar), a linha SEM prateleira e SEM status que saiu da lista do ML e removida. Linhas com prateleira ou status nunca sao tocadas.
  */
@@ -20,6 +21,7 @@ const TXT_RETIRADO = '*Retirado';
 const TXT_MARCADO = 'A Marcado';   // gravado na identificacao do pacote (QR do cliente lido), antes da entrega
 const TZ = 'America/Sao_Paulo';
 const COL_DATA = 4;          // D
+const COL_QR = 10;           // J: QR do cliente capturado (ultimo), alem da observacao em H (v14)
 const RE_COD = /^\d{11}$/;
 const RE_DATA = /^\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/;
 
@@ -118,7 +120,7 @@ function _retirada(aba, lastRow, cod, desfazer, op, cliente) {
     // registra na coluna H (Movimentacoes), no mesmo formato da bipagem: "Retirado — dd/MM/yyyy HH:mm (operador)"
     const movA = String(aba.getRange(r, COL_MOVIMENTACOES).getValue() || '');
     let nova = 'Retirado — ' + Utilities.formatDate(agora, TZ, 'dd/MM/yyyy HH:mm') + ' (' + (op || 's/op') + ')';
-    if (/^[A-Za-z]{3,6}\.\d{4,8}$/.test(cliente || '')) nova += ' · QR cliente ' + cliente.toUpperCase();   // codigo lido no QR do cliente (opcional)
+    if (/^[A-Za-z]{3,6}\.\d{4,8}$/.test(cliente || '')) { nova += ' · QR cliente ' + cliente.toUpperCase(); aba.getRange(r, COL_QR).setValue(cliente.toUpperCase()); }   // codigo lido no QR do cliente (opcional); v14: tambem na coluna J
     aba.getRange(r, COL_MOVIMENTACOES).setValue(movA ? (movA + '\n' + nova) : nova);
     SpreadsheetApp.flush();
     return _resp({ ok: true, retirada: true, encontrado: true, retirado: true, pacote: cod, dataRetirada: _fmt(agora), linha: r });
@@ -137,6 +139,7 @@ function _registrarQr(aba, lastRow, cod, cliente, op, marcar) {
     if (!r) return _resp({ ok: true, qr: true, encontrado: false, pacote: cod });
     const st = String(aba.getRange(r, COL_STATUS).getValue() || '').trim();
     if (st) return _resp({ ok: true, qr: true, encontrado: true, registrado: false, marcado: st === TXT_MARCADO, motivo: 'status ' + st, pacote: cod, linha: r });
+    if (String(aba.getRange(r, COL_QR).getValue() || '').trim() !== cliente) aba.getRange(r, COL_QR).setValue(cliente);   // v14: coluna J
     const mov = String(aba.getRange(r, COL_MOVIMENTACOES).getValue() || '');
     const qrJa = mov.split('\n').some(function (l) { return l.indexOf('QR cliente ' + cliente + ' — ') === 0; });
     if (qrJa && !marcar) return _resp({ ok: true, qr: true, encontrado: true, registrado: false, motivo: 'ja registrado', pacote: cod, linha: r });
