@@ -149,7 +149,7 @@ Cada link abaixo é **fixo** (aponta para um commit): abrir o link instala exata
   - Coluna J "QR cliente" na aba Histórico, preenchida pelo último QR da observação (1.554 linhas).
   - Novo arquivo `arquivo mensal e coluna J` no projeto "* Pacotes Mercado livre" (cópia em `apps-script/arquivo-mensal.gs`). O gatilho diário das 21h-22h passou de `moverHistoricoParaLog` para `arquivarDiario`: completa a J e move as linhas com mais de 12 dias (coluna D) INTEIRAS (A a J) para a aba do mês ("Jan 2027", criada sozinha). Linhas "A Marcado" nunca saem da Histórico.
   - Para voltar: editar o acionador e escolher `moverHistoricoParaLog` de novo (função antiga intacta); para desfazer a J, limpar a coluna J.
-  - Pendente do usuário: AppSheet "Regenerar estrutura" (aparece a J) e adicionar as abas mensais como tabelas.
+  - AppSheet (feito em 01/01/2027): estrutura da tabela regenerada (coluna J "QR cliente" existe) e a coluna foi adicionada às telas Todos Pacotes e Retirados. Falta: telas Vencidos, Sem prateleira e Para Retirar; abas mensais como tabelas (só existem depois do primeiro arquivamento).
 - **Script de datas (atalho ##qq) e script da lista (atalho ##q):** do usuário, não alterados; os botões antigos 📅/📥 foram removidos na 2.15/1.13.
 - **Tasker (planilha, não mexer):** não alterado.
 
