@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bipador - Prateleira na bipagem do ML Places
 // @namespace    https://saulosncm.github.io/bipador/
-// @version      2.51.0
+// @version      2.52.0
 // @description  Ao bipar o pacote no site do ML Places, abre um campo para bipar a prateleira e salva na mesma planilha do Bipador.
 // @match        https://places.mercadolivre.com.br/*
 // @run-at       document-idle
@@ -62,15 +62,16 @@
   var operador = getV('operador', '') || 'ML Places';   // sem pedir nome; troque pelo menu se quiser
   var urlScript = getV('url', URL_PADRAO);
   var modo = getV('modo', 'fixa') === 'alternado' ? 'alternado' : 'fixa';   // fixa: escolhe a prateleira e bipa varios pacotes | alternado: pacote, prateleira, pacote, prateleira
+  var dropTipo = getV('dropTipo', 'drop'); if (!/^(drop|dropoff|devolucao|troca)$/.test(dropTipo)) dropTipo = 'drop';   // qual dos 3 processos (Drop off | Devolucao | Troca); por enquanto os 3 so abrem a camera
   var drop = getV('drop', false) === true;   // modo DROP OFF / DEVOLUCAO / TROCA: so abre a camera do ML; o script nao grava nada
   var funcao = getV('funcao', 'armazenagem') === 'retirada' ? 'retirada' : 'armazenagem';   // armazenagem: guarda o pacote na prateleira | retirada: mostra a prateleira do pacote
   var _extra = false; try { _extra = sessionStorage.getItem('bpd-extra') === '1'; } catch (e) {}   // esta guia foi aberta pelo botao "Bipar + 1"
   (function () {   // modo pelo endereco (pagina de escolha de modo): ...#bpd-modo=retirada|fixa|manual|drop  [&bpd-extra=1]
-    var m = /[#&]bpd-modo=(retirada|fixa|manual|drop)/.exec(location.hash), x = /[#&]bpd-extra=1/.test(location.hash);
+    var m = /[#&]bpd-modo=(retirada|fixa|manual|dropoff|devolucao|troca|drop)/.exec(location.hash), x = /[#&]bpd-extra=1/.test(location.hash);
     if (!m && !x) return;
     if (x) { _extra = true; try { sessionStorage.setItem('bpd-extra', '1'); } catch (e) {} }
-    if (m) { var k = m[1]; drop = k === 'drop'; setV('drop', drop);
-      if (k === 'retirada') funcao = 'retirada'; else { funcao = 'armazenagem'; if (k !== 'drop') { modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); } }
+    if (m) { var k = m[1]; drop = /^(drop|dropoff|devolucao|troca)$/.test(k); setV('drop', drop); if (drop) { dropTipo = k; setV('dropTipo', k); }
+      if (k === 'retirada') funcao = 'retirada'; else { funcao = 'armazenagem'; if (!drop) { modo = k === 'fixa' ? 'fixa' : 'alternado'; setV('modo', modo); } }
       setV('funcao', funcao); }
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   })();
@@ -293,7 +294,7 @@
     var uso = drop ? 'drop' : funcao === 'retirada' ? 'retirada' : (modo === 'alternado' ? 'manual' : 'fixa');
     Object.keys(chipBtn).forEach(function (k) { var on = k === uso; chipBtn[k].style.background = on ? '#2d3277' : '#fff'; chipBtn[k].style.color = on ? '#fff' : '#2d3277'; chipBtn[k].style.borderColor = on ? '#2d3277' : '#aaa'; });
     chipM.style.display = 'none';
-    if (drop) { chipTxt.textContent = '📦 DROP OFF / DEVOLUÇÃO / TROCA (sem gravar)'; chipX.style.display = 'none'; chip.style.background = '#e8590c'; }
+    if (drop) { chipTxt.textContent = '📦 ' + ({ dropoff: 'DROP OFF', devolucao: 'DEVOLUÇÃO', troca: 'TROCA' }[dropTipo] || 'DROP OFF / DEVOLUÇÃO / TROCA') + ' (sem gravar)'; chipX.style.display = 'none'; chip.style.background = '#e8590c'; }
     else if (funcao === 'retirada') { chipTxt.textContent = 'bipe o pacote → vê a prateleira'; chipX.style.display = 'none'; chip.style.background = '#6f42c1'; }
     else if (modo === 'alternado') { chipTxt.textContent = 'bipe o pacote → bipe a prateleira'; chipX.style.display = 'none'; chip.style.background = '#1864ab'; }
     else { chipTxt.textContent = shelfAtual ? '📍 ' + shelfAtual + ' · trocar' : '📍 Escolher prateleira'; chipTxt.style.fontSize = shelfAtual ? '19px' : '';
